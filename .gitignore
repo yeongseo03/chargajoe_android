@@ -1,6 +1,7 @@
 .gradle/
 .gradle-local/
 .android-sdk/
+.android-home/
 .android-sdk-tools.zip
 .idea/
 build/

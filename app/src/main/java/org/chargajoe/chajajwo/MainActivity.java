@@ -3,6 +3,7 @@ package org.chargajoe.chajajwo;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.animation.ValueAnimator;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -14,12 +15,17 @@ import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.transition.AutoTransition;
+import android.transition.TransitionManager;
 import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.animation.DecelerateInterpolator;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -59,16 +65,23 @@ public final class MainActivity extends Activity {
     private static final int INK=Color.rgb(27,35,40), SUB=Color.rgb(107,118,125), BG=Color.rgb(247,249,249), WHITE=Color.WHITE;
     private static final int PICK_PHOTO=41;
     private AppData data;
-    private LinearLayout root, home, other, sheet, nav;
+    private LinearLayout root, home, other, sheet, nav, placeRow, mapFallback, mapFallbackList;
+    private FrameLayout body, mapBox;
+    private View activePage;
+    private TextView mapStatus;
     private MapView mapView;
     private KakaoMap kakaoMap;
     private final Map<String,Label> pins=new HashMap<>();
+    private final Map<String,Button> filterButtons=new HashMap<>(), navButtons=new HashMap<>();
     private String tab="home", filter="all", kindFilter="전체", selected, selectedItem, photoBase64="";
     private LocalDate menuDate=LocalDate.now(AppData.SEOUL), lostDate=menuDate;
     private EditText search;
     private Button photoButton;
     private boolean expanded=false;
     private long lastDiningFetch=0;
+    private int screenTransition=0;
+    private boolean backRegistered=false;
+    private final OnBackInvokedCallback modernBack=this::handleBackNavigation;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -82,16 +95,33 @@ public final class MainActivity extends Activity {
             v.setPadding(0,top,0,bottom); return insets;
         });
         setContentView(root);
-        FrameLayout body=new FrameLayout(this);
+        body=new FrameLayout(this);
         root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         home=vertical(); home.setBackgroundColor(BG); body.addView(home,new FrameLayout.LayoutParams(-1,-1));
-        other=vertical(); other.setVisibility(View.GONE); body.addView(other,new FrameLayout.LayoutParams(-1,-1));
+        activePage=home;
         nav=horizontal(); nav.setBackgroundColor(WHITE); root.addView(nav,new LinearLayout.LayoutParams(-1,dp(64)));
-        buildHome(); showTab("home"); refreshDining();
+        buildHome(); buildNav(); refreshDining();
     }
     @Override protected void onResume() {super.onResume(); if(mapView!=null && !BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) mapView.resume(); refreshDining();}
     @Override protected void onPause() {if(mapView!=null && !BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) mapView.pause(); super.onPause();}
     @Override protected void onDestroy() {if(mapView!=null && !BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) mapView.finish();super.onDestroy();}
+    @Override public void onBackPressed() {handleBackNavigation();}
+    private void handleBackNavigation() {
+        if(!tab.equals("home")) {showTab("home");return;}
+        if(expanded) {expanded=false;selectedItem=null;drawSheetAnimated();updateBackHandler();return;}
+        finish();
+    }
+    private void updateBackHandler() {
+        if(Build.VERSION.SDK_INT<33)return;
+        boolean needsBack=expanded||!tab.equals("home");
+        if(needsBack && !backRegistered) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,modernBack);
+            backRegistered=true;
+        } else if(!needsBack && backRegistered) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(modernBack);
+            backRegistered=false;
+        }
+    }
 
     private void buildHome() {
         home.removeAllViews();
@@ -107,24 +137,35 @@ public final class MainActivity extends Activity {
         for(String[] c:new String[][]{{"all","전체"},{"hub","보관 거점"},{"food","식당"},{"stop","셔틀"}}) {
             Button b=button(c[1],filter.equals(c[0])?TEAL:WHITE,filter.equals(c[0])?WHITE:INK);
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,dp(38)); cp.rightMargin=dp(8); cr.addView(b,cp);
-            b.setOnClickListener(v->{filter=c[0];updatePins();buildHome();});
+            filterButtons.put(c[0],b);
+            b.setOnClickListener(v->setFilter(c[0]));
         }
         LinearLayout.LayoutParams chp=new LinearLayout.LayoutParams(-1,dp(46)); chp.topMargin=dp(8); top.addView(chips,chp);
-        FrameLayout mapBox=new FrameLayout(this); home.addView(mapBox,new LinearLayout.LayoutParams(-1,0,1));
+        mapBox=new FrameLayout(this); home.addView(mapBox,new LinearLayout.LayoutParams(-1,0,1));
+        mapStatus=text(BuildConfig.KAKAO_NATIVE_KEY.isEmpty()
+            ?"현재 지도를 표시할 수 없어요.\n아래 장소와 식단은 사용할 수 있어요."
+            :"지도를 불러오는 중이에요…",16,SUB,false);
+        mapStatus.setGravity(Gravity.CENTER); mapStatus.setBackgroundColor(BG);
         if(BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) {
-            TextView missing=text("카카오 지도 키를 설정하면 지도가 표시됩니다.\n아래 장소와 식단은 사용할 수 있어요.",16,SUB,false);
-            missing.setGravity(Gravity.CENTER); mapBox.addView(missing,new FrameLayout.LayoutParams(-1,-1));
+            showMapFallback("현재 지도를 표시할 수 없어요.\n아래 장소를 선택해 살펴볼 수 있어요.");
         } else {
             if(mapView==null) {
                 mapView=new MapView(this);
                 mapBox.addView(mapView,new FrameLayout.LayoutParams(-1,-1));
+                mapBox.addView(mapStatus,new FrameLayout.LayoutParams(-1,-1));
                 mapView.start(new MapLifeCycleCallback() {
                     @Override public void onMapDestroy() {kakaoMap=null; pins.clear();}
-                    @Override public void onMapError(Exception error) { Log.e("ChajajwoMap","Kakao map error",error); runOnUiThread(()->toast("지도를 불러오지 못했어요. 카카오 앱 키와 해시를 확인해 주세요.")); }
+                    @Override public void onMapError(Exception error) { Log.e("ChajajwoMap","Kakao map error",error); runOnUiThread(()->{
+                        showMapFallback("지도를 불러오지 못했어요.\n아래 장소를 선택해 살펴볼 수 있어요.");
+                    }); }
                 },new KakaoMapReadyCallback() {
                     @Override public void onMapReady(KakaoMap map) {
                         kakaoMap=map; createPins();
                         map.setOnLabelClickListener((m,layer,label)->{Object id=label.getTag(); if(id instanceof String) select((String)id,null); return true;});
+                        runOnUiThread(()->{
+                            if(mapFallback!=null)mapFallback.setVisibility(View.GONE);
+                            mapStatus.animate().alpha(0).setDuration(180).withEndAction(()->mapStatus.setVisibility(View.GONE)).start();
+                        });
                     }
                     @Override public LatLng getPosition() {return LatLng.from(37.4590,126.9520);}
                     @Override public int getZoomLevel() {return 14;}
@@ -133,15 +174,71 @@ public final class MainActivity extends Activity {
             } else {
                 if(mapView.getParent() instanceof ViewGroup) ((ViewGroup)mapView.getParent()).removeView(mapView);
                 mapBox.addView(mapView,new FrameLayout.LayoutParams(-1,-1));
+                if(mapFallback!=null)mapBox.addView(mapFallback,new FrameLayout.LayoutParams(-1,-1));
+                else mapBox.addView(mapStatus,new FrameLayout.LayoutParams(-1,-1));
+                if(kakaoMap!=null)mapStatus.setVisibility(View.GONE);
             }
         }
         // 지도 로고를 가리지 않도록 장소 선택 목록과 카드를 지도 바깥에 둔다.
-        HorizontalScrollView placeStrip=new HorizontalScrollView(this); placeStrip.setHorizontalScrollBarEnabled(false); LinearLayout placeRow=horizontal(); placeRow.setPadding(dp(12),dp(4),dp(12),dp(4)); placeStrip.addView(placeRow);
-        for(AppData.Place p:data.places) {if(!filter.equals("all")&&!filter.equals(p.type))continue;
-            Button b=button(p.name,WHITE,typeColor(p.type)); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(42)); lp.rightMargin=dp(8);placeRow.addView(b,lp);b.setOnClickListener(v->select(p.id,null));}
+        HorizontalScrollView placeStrip=new HorizontalScrollView(this); placeStrip.setHorizontalScrollBarEnabled(false); placeRow=horizontal(); placeRow.setPadding(dp(12),dp(4),dp(12),dp(4)); placeStrip.addView(placeRow);
+        updatePlaceStrip();
         home.addView(placeStrip,new LinearLayout.LayoutParams(-1,dp(50)));
         sheet=vertical(); sheet.setPadding(dp(16),dp(12),dp(16),dp(12)); sheet.setBackground(bg(WHITE,20)); home.addView(sheet);
         drawSheet(); updatePins();
+    }
+    private void setFilter(String next) {
+        if(filter.equals(next))return;
+        filter=next;
+        for(Map.Entry<String,Button> entry:filterButtons.entrySet()) {
+            boolean active=entry.getKey().equals(next);
+            entry.getValue().setBackground(bg(active?TEAL:WHITE,12));
+            entry.getValue().setTextColor(active?WHITE:INK);
+        }
+        updatePins(); updatePlaceStrip(); updateMapFallback();
+    }
+    private void showMapFallback(String message) {
+        if(mapStatus.getParent()!=mapFallback && mapStatus.getParent() instanceof ViewGroup)
+            ((ViewGroup)mapStatus.getParent()).removeView(mapStatus);
+        if(mapFallback==null) {
+            mapFallback=vertical(); mapFallback.setBackgroundColor(BG);
+            mapFallback.setPadding(dp(16),dp(12),dp(16),0);
+            mapStatus.setGravity(Gravity.CENTER_VERTICAL); mapStatus.setPadding(dp(8),0,dp(8),0);
+            mapFallback.addView(mapStatus,new LinearLayout.LayoutParams(-1,dp(76)));
+            TextView heading=text("장소 둘러보기",18,INK,true);
+            LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,dp(48)); hp.topMargin=dp(8);
+            mapFallback.addView(heading,hp);
+            ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true);
+            mapFallbackList=vertical(); scroll.addView(mapFallbackList);
+            mapFallback.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        }
+        if(mapStatus.getParent()==null)mapFallback.addView(mapStatus,0,new LinearLayout.LayoutParams(-1,dp(76)));
+        if(mapFallback.getParent()==null)mapBox.addView(mapFallback,new FrameLayout.LayoutParams(-1,-1));
+        mapFallback.setVisibility(View.VISIBLE); mapFallback.setAlpha(1);
+        mapStatus.setAlpha(1); mapStatus.setVisibility(View.VISIBLE); mapStatus.setText(message);
+        updateMapFallback();
+    }
+    private void updateMapFallback() {
+        if(mapFallbackList==null)return;
+        mapFallbackList.removeAllViews();
+        for(AppData.Place p:data.places) {
+            if(!filter.equals("all")&&!filter.equals(p.type))continue;
+            Button b=button(symbol(p.type)+"  "+p.name,WHITE,typeColor(p.type));
+            b.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT); b.setPadding(dp(16),0,dp(16),0);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(54)); lp.bottomMargin=dp(8);
+            mapFallbackList.addView(b,lp); b.setOnClickListener(v->select(p.id,null));
+        }
+    }
+    private void updatePlaceStrip() {
+        if(placeRow==null)return;
+        placeRow.removeAllViews();
+        for(AppData.Place p:data.places) {
+            if(!filter.equals("all")&&!filter.equals(p.type))continue;
+            Button b=button(p.name,WHITE,typeColor(p.type));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(42)); lp.rightMargin=dp(8);
+            placeRow.addView(b,lp); b.setOnClickListener(v->select(p.id,null));
+        }
+        if(placeRow.getParent() instanceof HorizontalScrollView)
+            ((HorizontalScrollView)placeRow.getParent()).smoothScrollTo(0,0);
     }
     private void createPins() {
         if(kakaoMap==null)return; pins.clear();
@@ -153,34 +250,43 @@ public final class MainActivity extends Activity {
     }
     private void updatePins() { for(AppData.Place p:data.places){Label l=pins.get(p.id);if(l!=null){if(filter.equals("all")||filter.equals(p.type))l.show();else l.hide();}} }
     private void select(String id,String itemId) {
+        boolean alreadyHome=tab.equals("home");
         selected=id; selectedItem=itemId; expanded=true; menuDate=LocalDate.now(AppData.SEOUL);
         AppData.Place p=data.place(id); if(kakaoMap!=null&&p!=null)kakaoMap.moveCamera(CameraUpdateFactory.newCenterPosition(LatLng.from(p.lat,p.lng),16));
-        showTab("home"); drawSheet();
+        showTab("home"); if(alreadyHome)drawSheetAnimated();else drawSheet(); updateBackHandler();
     }
     private void search() {
         String q=search.getText().toString().trim(); if(q.isEmpty())return;
-        for(AppData.Place p:data.places) if(p.name.contains(q)){filter="all";select(p.id,null);return;}
-        for(AppData.Item i:data.visibleItems()) if((i.title+i.kind+i.feat+i.found).contains(q)){filter="all";select(i.hub,i.id);return;}
+        for(AppData.Place p:data.places) if(p.name.contains(q)){setFilter("all");select(p.id,null);return;}
+        for(AppData.Item i:data.visibleItems()) if((i.title+i.kind+i.feat+i.found).contains(q)){setFilter("all");select(i.hub,i.id);return;}
         toast("'"+q+"' 검색 결과가 없어요");
     }
     private void drawSheet() {
         if(sheet==null)return; sheet.removeAllViews(); AppData.Place p=data.place(selected); if(p==null)return;
         if(!expanded) {
-            Button peek=button(symbol(p.type)+"  "+p.name+"  ›",WHITE,INK); sheet.addView(peek,new LinearLayout.LayoutParams(-1,dp(56)));peek.setOnClickListener(v->{expanded=true;drawSheet();});return;
+            Button peek=button(symbol(p.type)+"  "+p.name+"  ›",WHITE,INK); sheet.addView(peek,new LinearLayout.LayoutParams(-1,dp(56)));peek.setOnClickListener(v->{expanded=true;drawSheetAnimated();updateBackHandler();});return;
         }
         LinearLayout header=horizontal();header.setGravity(Gravity.CENTER_VERTICAL);sheet.addView(header);
         TextView title=text(symbol(p.type)+"  "+(selectedItem==null?p.name:itemTitle(selectedItem)),19,INK,true);header.addView(title,new LinearLayout.LayoutParams(0,dp(42),1));
-        Button close=button("✕",WHITE,SUB);header.addView(close);close.setOnClickListener(v->{expanded=false;selectedItem=null;drawSheet();});
+        Button close=button("✕",WHITE,SUB);header.addView(close);close.setOnClickListener(v->{expanded=false;selectedItem=null;drawSheetAnimated();updateBackHandler();});
         ScrollView scroll=new ScrollView(this); LinearLayout body=vertical();scroll.addView(body);sheet.addView(scroll,new LinearLayout.LayoutParams(-1,dp(p.type.equals("food")?318:270)));
         if(p.type.equals("food")) drawFood(body,p); else if(p.type.equals("stop")) drawStop(body,p); else drawHub(body,p);
+    }
+    private void drawSheetAnimated() {
+        if(home!=null && home.isLaidOut() && ValueAnimator.areAnimatorsEnabled()) {
+            AutoTransition transition=new AutoTransition();
+            transition.setDuration(200); transition.setInterpolator(new DecelerateInterpolator());
+            TransitionManager.beginDelayedTransition(home,transition);
+        }
+        drawSheet();
     }
     private void drawFood(LinearLayout body,AppData.Place p) {
         note(body,"운영시간 기준 · 공휴일과 임시 휴무는 매장 안내를 확인하세요");
         LinearLayout dates=horizontal();dates.setGravity(Gravity.CENTER_VERTICAL);body.addView(dates);
-        Button prev=button("‹",WHITE,INK);dates.addView(prev);prev.setOnClickListener(v->{menuDate=menuDate.minusDays(1);drawSheet();});
+        Button prev=button("‹",WHITE,INK);dates.addView(prev);prev.setOnClickListener(v->{menuDate=menuDate.minusDays(1);drawSheetAnimated();});
         TextView day=text(menuDate.format(DateTimeFormatter.ofPattern("M월 d일 (E)",Locale.KOREAN)),15,INK,true);day.setGravity(Gravity.CENTER);dates.addView(day,new LinearLayout.LayoutParams(0,dp(42),1));
-        Button today=button("오늘",WHITE,ORANGE);dates.addView(today);today.setOnClickListener(v->{menuDate=LocalDate.now(AppData.SEOUL);drawSheet();});
-        Button next=button("›",WHITE,INK);dates.addView(next);next.setOnClickListener(v->{menuDate=menuDate.plusDays(1);drawSheet();});
+        Button today=button("오늘",WHITE,ORANGE);dates.addView(today);today.setOnClickListener(v->{menuDate=LocalDate.now(AppData.SEOUL);drawSheetAnimated();});
+        Button next=button("›",WHITE,INK);dates.addView(next);next.setOnClickListener(v->{menuDate=menuDate.plusDays(1);drawSheetAnimated();});
         for(String[] meal:new String[][]{{"BREAKFAST","아침"},{"LUNCH","점심"},{"DINNER","저녁"}}) {
             List<JSONObject> menus=data.menus(p,menuDate,meal[0],false);
             if(menus.isEmpty() && data.hasFoodCourt(p))continue;
@@ -227,10 +333,58 @@ public final class MainActivity extends Activity {
     private void directions(AppData.Place p) {String url="https://map.kakao.com/link/to/"+Uri.encode(p.name)+","+p.lat+","+p.lng;try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("길찾기 앱을 열 수 없어요");}}
 
     private void showTab(String next) {
-        tab=next;home.setVisibility(tab.equals("home")?View.VISIBLE:View.GONE);other.setVisibility(tab.equals("home")?View.GONE:View.VISIBLE);
-        if(!tab.equals("home"))drawOther();drawNav();
+        if(next.equals(tab))return;
+        View outgoing=activePage;
+        LinearLayout incoming;
+        if(next.equals("home")) incoming=home;
+        else {
+            incoming=vertical(); incoming.setBackgroundColor(BG);
+            body.addView(incoming,new FrameLayout.LayoutParams(-1,-1));
+            other=incoming;
+        }
+        tab=next;
+        if(!next.equals("home"))drawOther();
+        activePage=incoming;
+        updateNav();
+        updateBackHandler();
+        int transitionId=++screenTransition;
+        for(int i=body.getChildCount()-1;i>=0;i--) {
+            View child=body.getChildAt(i);
+            child.animate().cancel();
+            if(child!=home && child!=outgoing && child!=incoming)body.removeView(child);
+        }
+        outgoing.setAlpha(1); outgoing.setTranslationX(0);
+        incoming.setVisibility(View.VISIBLE);
+        if(!ValueAnimator.areAnimatorsEnabled() || !body.isLaidOut()) {
+            incoming.setAlpha(1); incoming.setTranslationX(0);
+            if(outgoing==home)home.setVisibility(View.GONE);else body.removeView(outgoing);
+            return;
+        }
+        incoming.setAlpha(0); incoming.setTranslationX(dp(18)); incoming.bringToFront();
+        incoming.animate().alpha(1).translationX(0).setDuration(220)
+            .setInterpolator(new DecelerateInterpolator()).start();
+        outgoing.animate().alpha(0).translationX(-dp(10)).setDuration(180)
+            .setInterpolator(new DecelerateInterpolator()).withEndAction(()->{
+                if(transitionId!=screenTransition)return;
+                if(outgoing==home)home.setVisibility(View.GONE);else body.removeView(outgoing);
+                outgoing.setAlpha(1); outgoing.setTranslationX(0);
+            }).start();
     }
-    private void drawNav() {nav.removeAllViews();for(String[] t:new String[][]{{"home","⌂\n홈"},{"found","▣\n분실물 발견"},{"report","▤\n내 분실 신고"},{"me","◉\n내 정보"}}){Button b=button(t[1],WHITE,tab.equals(t[0])?TEAL:SUB);b.setTextSize(12);nav.addView(b,new LinearLayout.LayoutParams(0,-1,1));b.setOnClickListener(v->showTab(t[0]));}}
+    private void buildNav() {
+        nav.removeAllViews(); navButtons.clear();
+        for(String[] t:new String[][]{{"home","⌂\n홈"},{"found","▣\n분실물 발견"},{"report","▤\n내 분실 신고"},{"me","◉\n내 정보"}}) {
+            Button b=button(t[1],WHITE,tab.equals(t[0])?TEAL:SUB);
+            b.setTextSize(12); nav.addView(b,new LinearLayout.LayoutParams(0,-1,1));
+            navButtons.put(t[0],b); b.setOnClickListener(v->showTab(t[0]));
+        }
+    }
+    private void updateNav() {
+        for(Map.Entry<String,Button> entry:navButtons.entrySet()) {
+            Button b=entry.getValue(); boolean selected=entry.getKey().equals(tab);
+            b.setTextColor(selected?TEAL:SUB);
+            b.animate().scaleX(selected?1.04f:1).scaleY(selected?1.04f:1).setDuration(160).start();
+        }
+    }
     private void drawOther() {
         other.removeAllViews();ScrollView sc=new ScrollView(this);other.addView(sc,new LinearLayout.LayoutParams(-1,-1));LinearLayout content=vertical();content.setPadding(dp(16),dp(14),dp(16),dp(24));sc.addView(content);
         if(tab.equals("found"))drawFound(content);else if(tab.equals("report"))drawReport(content);else drawMe(content);
