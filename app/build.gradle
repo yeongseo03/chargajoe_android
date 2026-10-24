@@ -1,0 +1,49 @@
+plugins { id 'com.android.application' }
+
+def kakaoKey = providers.gradleProperty('KAKAO_NATIVE_KEY').orElse('').get()
+def signingStorePath = providers.environmentVariable('SIGNING_STORE_FILE').orElse('').get()
+def signingStorePassword = providers.environmentVariable('SIGNING_STORE_PASSWORD').orElse('').get()
+def signingKeyAlias = providers.environmentVariable('SIGNING_KEY_ALIAS').orElse('').get()
+def signingKeyPassword = providers.environmentVariable('SIGNING_KEY_PASSWORD').orElse('').get()
+
+android {
+    namespace 'org.chargajoe.chajajwo'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'org.chargajoe.chajajwo'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String', 'KAKAO_NATIVE_KEY', '"' + kakaoKey.replace('"', '') + '"'
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    packaging { jniLibs { useLegacyPackaging = false } }
+    signingConfigs {
+        if (signingStorePath && signingStorePassword && signingKeyAlias && signingKeyPassword) {
+            release {
+                storeFile file(signingStorePath)
+                storePassword signingStorePassword
+                keyAlias signingKeyAlias
+                keyPassword signingKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingStorePath && signingStorePassword && signingKeyAlias && signingKeyPassword) signingConfig signingConfigs.release
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.kakao.maps.open:android:2.15.2'
+}
