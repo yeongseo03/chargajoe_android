@@ -42,9 +42,11 @@ final class ShuttleDiagramView extends View {
             float x=offsetX+(float)(s.x-minX)*scale,y=offsetY+(float)(s.y-minY)*scale;
             paint.setColor(Color.WHITE);canvas.drawCircle(x,y,dp(7),paint);
             paint.setColor(Color.rgb(15,127,116));canvas.drawCircle(x,y,dp(4.5f),paint);
-            if(i==0||i==route.stops.size()-1||i%Math.max(1,route.stops.size()/5)==0){
+            if(i==0||i%Math.max(2,(int)Math.ceil(route.stops.size()/4.0))==0){
                 String label=s.name.length()>8?s.name.substring(0,8):s.name;
-                float textWidth=paint.measureText(label),tx=Math.max(dp(5),Math.min(getWidth()-textWidth-dp(5),x+dp(9)));
+                float textWidth=paint.measureText(label);
+                float tx=s.x<(minX+maxX)/2?x-textWidth-dp(11):x+dp(11);
+                tx=Math.max(dp(5),Math.min(getWidth()-textWidth-dp(5),tx));
                 paint.setColor(Color.rgb(71,87,96));canvas.drawText(label,tx,y-dp(8),paint);
             }
         }

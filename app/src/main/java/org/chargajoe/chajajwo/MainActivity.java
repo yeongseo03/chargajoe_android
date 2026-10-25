@@ -14,6 +14,7 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.RippleDrawable;
 import android.content.res.ColorStateList;
 import android.media.ExifInterface;
@@ -423,10 +424,12 @@ public final class MainActivity extends Activity {
     }
     private void buildNav() {
         nav.removeAllViews(); navButtons.clear();
-        for(String[] t:new String[][]{{"home","⌂\n홈"},{"found","▣\n습득물"},{"shuttle","▥\n셔틀"},{"report","▤\n분실 신고"},{"me","◉\n내 정보"}}) {
+        for(String[] t:new String[][]{{"home","홈"},{"found","습득물"},{"shuttle","셔틀"},{"report","분실 신고"},{"me","내 정보"}}) {
             boolean selected=t[0].equals(tab);
             Button b=button(t[1],selected?0xFFE7F5F2:WHITE,selected?TEAL:SUB);
-            b.setTextSize(11);b.setPadding(0,0,0,0);b.setGravity(Gravity.CENTER);nav.addView(b,new LinearLayout.LayoutParams(0,-1,1));
+            b.setTextSize(11);b.setPadding(0,0,0,0);b.setGravity(Gravity.CENTER);b.setCompoundDrawablePadding(dp(3));
+            Drawable icon=getDrawable(navIcon(t[0])).mutate();icon.setTint(selected?TEAL:SUB);b.setCompoundDrawablesWithIntrinsicBounds(null,icon,null,null);
+            nav.addView(b,new LinearLayout.LayoutParams(0,-1,1));
             navButtons.put(t[0],b); b.setOnClickListener(v->showTab(t[0]));
         }
     }
@@ -434,9 +437,14 @@ public final class MainActivity extends Activity {
         for(Map.Entry<String,Button> entry:navButtons.entrySet()) {
             Button b=entry.getValue(); boolean selected=entry.getKey().equals(tab);
             b.setTextColor(selected?TEAL:SUB);
+            Drawable icon=b.getCompoundDrawables()[1];if(icon!=null)icon.setTint(selected?TEAL:SUB);
             b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x220F7F74),bg(selected?0xFFE7F5F2:WHITE,14),null));
             b.animate().scaleX(selected?1.02f:1).scaleY(selected?1.02f:1).setDuration(160).start();
         }
+    }
+    private int navIcon(String id){
+        switch(id){case "found":return R.drawable.ic_nav_found;case "shuttle":return R.drawable.ic_nav_shuttle;
+            case "report":return R.drawable.ic_nav_report;case "me":return R.drawable.ic_nav_me;default:return R.drawable.ic_nav_home;}
     }
     private void drawOther() {
         other.removeAllViews();ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setClipToPadding(false);other.addView(sc,new LinearLayout.LayoutParams(-1,-1));LinearLayout content=vertical();content.setPadding(dp(18),dp(18),dp(18),dp(32));sc.addView(content);
@@ -472,7 +480,7 @@ public final class MainActivity extends Activity {
         shuttleStatus.setPadding(dp(14),0,dp(14),0);shuttleStatus.setBackground(bg(0xFFE8F5F2,13));
         content.addView(shuttleStatus,new LinearLayout.LayoutParams(-1,dp(48)));
         shuttleDiagram=new ShuttleDiagramView(this);
-        LinearLayout.LayoutParams diagramParams=new LinearLayout.LayoutParams(-1,dp(350));diagramParams.topMargin=dp(12);
+        LinearLayout.LayoutParams diagramParams=new LinearLayout.LayoutParams(-1,dp(300));diagramParams.topMargin=dp(12);
         shuttleDiagram.setBackground(bg(WHITE,20));content.addView(shuttleDiagram,diagramParams);
         note(content,"● 노선도에서 확인한 위치 · 차량 좌표가 바뀔 때만 부드럽게 이동합니다.");
         section(content,"운행 차량");
