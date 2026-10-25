@@ -26,7 +26,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** iOS Store/DiningData와 동일한 로컬 데이터 모델. 사용자 데이터는 외부 서버로 전송하지 않는다. */
+/** iOS Store/DiningData 기반의 기기 저장 체험 자료. 서버 제출은 별도 SupabaseApi에서 명시적으로 처리한다. */
 final class AppData {
     static final String[] KINDS = {"지갑", "전자기기", "학생증", "우산", "의류", "가방", "기타"};
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -42,10 +42,9 @@ final class AppData {
     static final class Place {
         String id, type, name, building, storage;
         double lat, lng;
-        int[] next;
-        Place(String id, String type, String name, double lat, double lng, String building, String storage, int... next) {
+        Place(String id, String type, String name, double lat, double lng, String building, String storage) {
             this.id=id; this.type=type; this.name=name; this.lat=lat; this.lng=lng;
-            this.building=building; this.storage=storage; this.next=next;
+            this.building=building; this.storage=storage;
         }
     }
     static final class Item {
@@ -116,13 +115,12 @@ final class AppData {
             if(b.equals("75-1동")) name="75-1 식당가";
             places.add(new Place("meal-"+b,"food",name,first.optDouble("latitude"),first.optDouble("longitude"),b,""));
         }
-        // iOS와 같은 시연 좌표. 운영 검증 전에는 실제 보관/도착 정보로 표시하지 않는다.
-        places.add(new Place("hub1","hub","학생회관 보관 거점",37.4617,126.9520,"","학생회관 1층 안내데스크"));
-        places.add(new Place("hub2","hub","정문 셔틀 정류장 거점",37.4659,126.9489,"","정문 셔틀 정류장 옆 보관함"));
-        places.add(new Place("hub3","hub","신공학관 셔틀 종점 거점",37.4495,126.9512,"","신공학관 1층 경비실"));
-        places.add(new Place("s1","stop","정문 셔틀 정류장",37.4664,126.9481,"","",3,13,23));
-        places.add(new Place("s2","stop","학생회관 앞 정류장",37.4603,126.9545,"","",7,17,27));
-        places.add(new Place("s3","stop","신공학관 셔틀 종점",37.4490,126.9520,"","",12,22,32));
+        // 체험 항목은 실제 보관처로 오인되지 않도록 가상 거점으로 표시한다.
+        places.add(new Place("hub1","hub","체험 거점 A",37.4617,126.9520,"","실제 보관처가 아닙니다"));
+        places.add(new Place("hub2","hub","체험 거점 B",37.4659,126.9489,"","실제 보관처가 아닙니다"));
+        places.add(new Place("hub3","hub","체험 거점 C",37.4495,126.9512,"","실제 보관처가 아닙니다"));
+        // 미검증 정류장과 임의 도착분을 지도에 노출하지 않는다.
+        places.add(new Place("s1","stop","정문 셔틀 안내",37.4664,126.9481,"",""));
     }
     Place place(String id) { for(Place p:places) if(p.id.equals(id)) return p; return places.isEmpty()?null:places.get(0); }
     List<Place> hubs() { List<Place> r=new ArrayList<>(); for(Place p:places) if(p.type.equals("hub")) r.add(p); return r; }

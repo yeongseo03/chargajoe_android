@@ -1,6 +1,11 @@
 plugins { id 'com.android.application' }
 
 def kakaoKey = providers.gradleProperty('KAKAO_NATIVE_KEY').orElse('').get()
+def supabaseUrl = providers.gradleProperty('SUPABASE_URL').orElse('').get()
+def supabasePublishableKey = providers.gradleProperty('SUPABASE_PUBLISHABLE_KEY').orElse('').get()
+def privacyUrl = providers.gradleProperty('PRIVACY_URL').orElse('https://chajajwo-web-mu.vercel.app/android-privacy.html').get()
+def termsUrl = providers.gradleProperty('TERMS_URL').orElse('https://chajajwo-web-mu.vercel.app/android-terms.html').get()
+def enableSignup = providers.gradleProperty('ENABLE_SIGNUP').orElse('false').get() == 'true'
 def signingStorePath = providers.environmentVariable('SIGNING_STORE_FILE').orElse('').get()
 def signingStorePassword = providers.environmentVariable('SIGNING_STORE_PASSWORD').orElse('').get()
 def signingKeyAlias = providers.environmentVariable('SIGNING_KEY_ALIAS').orElse('').get()
@@ -17,6 +22,11 @@ android {
         versionCode 1
         versionName '1.0.0'
         buildConfigField 'String', 'KAKAO_NATIVE_KEY', '"' + kakaoKey.replace('"', '') + '"'
+        buildConfigField 'String', 'SUPABASE_URL', '"' + supabaseUrl.replace('"', '') + '"'
+        buildConfigField 'String', 'SUPABASE_PUBLISHABLE_KEY', '"' + supabasePublishableKey.replace('"', '') + '"'
+        buildConfigField 'String', 'PRIVACY_URL', '"' + privacyUrl.replace('"', '') + '"'
+        buildConfigField 'String', 'TERMS_URL', '"' + termsUrl.replace('"', '') + '"'
+        buildConfigField 'boolean', 'ENABLE_SIGNUP', enableSignup.toString()
     }
     buildFeatures { buildConfig true }
     compileOptions {

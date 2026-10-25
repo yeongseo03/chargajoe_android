@@ -5,6 +5,9 @@ import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.animation.ValueAnimator;
 import android.content.Intent;
+import android.text.InputType;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -27,6 +30,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -35,6 +39,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.ArrayAdapter;
+import android.widget.AdapterView;
 import android.widget.TextView;
 import android.widget.Toast;
 import com.kakao.vectormap.KakaoMap;
@@ -46,6 +51,7 @@ import com.kakao.vectormap.camera.CameraUpdateFactory;
 import com.kakao.vectormap.label.Label;
 import com.kakao.vectormap.label.LabelOptions;
 import com.kakao.vectormap.label.LabelStyle;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -65,7 +71,14 @@ public final class MainActivity extends Activity {
     private static final int INK=Color.rgb(27,35,40), SUB=Color.rgb(107,118,125), BG=Color.rgb(247,249,249), WHITE=Color.WHITE;
     private static final int PICK_PHOTO=41;
     private AppData data;
+    private SupabaseApi service;
+    private JSONArray publicItems=new JSONArray(), serverCases=new JSONArray(), serverClaims=new JSONArray();
+    private boolean serverLoading=false;
+    private long lastServerFetch=0;
+    private int serviceEpoch=0;
+    private String serverError="";
     private LinearLayout root, home, other, sheet, nav, placeRow, mapFallback, mapFallbackList;
+    private HorizontalScrollView placeStrip;
     private FrameLayout body, mapBox;
     private View activePage;
     private TextView mapStatus;
@@ -74,6 +87,9 @@ public final class MainActivity extends Activity {
     private final Map<String,Label> pins=new HashMap<>();
     private final Map<String,Button> filterButtons=new HashMap<>(), navButtons=new HashMap<>();
     private String tab="home", filter="all", kindFilter="전체", selected, selectedItem, photoBase64="";
+    private String lostPlaceDraft="", lostDescriptionDraft="";
+    private int lostKindDraft=0;
+    private boolean reportDraftDirty=false;
     private LocalDate menuDate=LocalDate.now(AppData.SEOUL), lostDate=menuDate;
     private EditText search;
     private Button photoButton;
@@ -86,7 +102,8 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         data=new AppData(this);
-        selected=data.places.isEmpty()?"":data.places.get(0).id;
+        service=new SupabaseApi(this);
+        selected=null;
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(WHITE);
         root=vertical(); root.setBackgroundColor(BG);
         root.setOnApplyWindowInsetsListener((v,insets)->{
@@ -100,9 +117,9 @@ public final class MainActivity extends Activity {
         home=vertical(); home.setBackgroundColor(BG); body.addView(home,new FrameLayout.LayoutParams(-1,-1));
         activePage=home;
         nav=horizontal(); nav.setBackgroundColor(WHITE); root.addView(nav,new LinearLayout.LayoutParams(-1,dp(64)));
-        buildHome(); buildNav(); refreshDining();
+        buildHome(); buildNav(); refreshDining(); refreshServerData(true);
     }
-    @Override protected void onResume() {super.onResume(); if(mapView!=null && !BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) mapView.resume(); refreshDining();}
+    @Override protected void onResume() {super.onResume(); if(mapView!=null && !BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) mapView.resume(); refreshDining(); if(service!=null)refreshServerData(false);}
     @Override protected void onPause() {if(mapView!=null && !BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) mapView.pause(); super.onPause();}
     @Override protected void onDestroy() {if(mapView!=null && !BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) mapView.finish();super.onDestroy();}
     @Override public void onBackPressed() {handleBackNavigation();}
@@ -127,9 +144,14 @@ public final class MainActivity extends Activity {
         home.removeAllViews();
         LinearLayout top=vertical(); top.setPadding(dp(16),dp(8),dp(16),dp(8)); top.setBackgroundColor(BG); home.addView(top);
         LinearLayout row=horizontal(); row.setGravity(Gravity.CENTER_VERTICAL); top.addView(row);
-        TextView brand=text("⌕  찾아줘",22,INK,true); row.addView(brand,new LinearLayout.LayoutParams(0,dp(44),1));
-        Button campus=button("서울대 관악캠퍼스",WHITE,INK); row.addView(campus); campus.setOnClickListener(v->toast("현재 서울대 관악캠퍼스만 지원해요"));
-        Button bell=button("♧",WHITE,INK); row.addView(bell); bell.setOnClickListener(v->{int n=data.matches().size();toast(n==0?"새 알림이 없어요":"비슷한 항목 "+n+"건이 있어요");if(n>0)showTab("report");});
+        TextView brand=text("찾아줘",18,INK,true); brand.setSingleLine(true);
+        row.addView(brand,new LinearLayout.LayoutParams(0,dp(44),1));
+        Button campus=button("서울대",WHITE,INK); campus.setTextSize(12);
+        row.addView(campus,new LinearLayout.LayoutParams(dp(76),dp(44)));
+        campus.setOnClickListener(v->toast("현재 서울대 관악캠퍼스만 지원해요"));
+        Button bell=button("알림",WHITE,INK); bell.setTextSize(12);
+        row.addView(bell,new LinearLayout.LayoutParams(dp(52),dp(44)));
+        bell.setOnClickListener(v->{int n=data.matches().size();toast(n==0?"새 알림이 없어요":"비슷한 항목 "+n+"건이 있어요");if(n>0)showTab("report");});
         search=new EditText(this); search.setSingleLine(true); search.setTextSize(15); search.setHint("장소나 분실물을 검색하세요");
         search.setBackground(bg(WHITE,14)); search.setPadding(dp(14),0,dp(14),0); LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(48)); sp.topMargin=dp(8); top.addView(search,sp);
         search.setImeOptions(3); search.setOnEditorActionListener((v,action,event)->{search();return true;});
@@ -164,6 +186,7 @@ public final class MainActivity extends Activity {
                         map.setOnLabelClickListener((m,layer,label)->{Object id=label.getTag(); if(id instanceof String) select((String)id,null); return true;});
                         runOnUiThread(()->{
                             if(mapFallback!=null)mapFallback.setVisibility(View.GONE);
+                            if(placeStrip!=null)placeStrip.setVisibility(View.VISIBLE);
                             mapStatus.animate().alpha(0).setDuration(180).withEndAction(()->mapStatus.setVisibility(View.GONE)).start();
                         });
                     }
@@ -180,8 +203,9 @@ public final class MainActivity extends Activity {
             }
         }
         // 지도 로고를 가리지 않도록 장소 선택 목록과 카드를 지도 바깥에 둔다.
-        HorizontalScrollView placeStrip=new HorizontalScrollView(this); placeStrip.setHorizontalScrollBarEnabled(false); placeRow=horizontal(); placeRow.setPadding(dp(12),dp(4),dp(12),dp(4)); placeStrip.addView(placeRow);
+        placeStrip=new HorizontalScrollView(this); placeStrip.setHorizontalScrollBarEnabled(false); placeRow=horizontal(); placeRow.setPadding(dp(12),dp(4),dp(12),dp(4)); placeStrip.addView(placeRow);
         updatePlaceStrip();
+        if(mapFallback!=null && mapFallback.getVisibility()==View.VISIBLE)placeStrip.setVisibility(View.GONE);
         home.addView(placeStrip,new LinearLayout.LayoutParams(-1,dp(50)));
         sheet=vertical(); sheet.setPadding(dp(16),dp(12),dp(16),dp(12)); sheet.setBackground(bg(WHITE,20)); home.addView(sheet);
         drawSheet(); updatePins();
@@ -214,6 +238,7 @@ public final class MainActivity extends Activity {
         if(mapStatus.getParent()==null)mapFallback.addView(mapStatus,0,new LinearLayout.LayoutParams(-1,dp(76)));
         if(mapFallback.getParent()==null)mapBox.addView(mapFallback,new FrameLayout.LayoutParams(-1,-1));
         mapFallback.setVisibility(View.VISIBLE); mapFallback.setAlpha(1);
+        if(placeStrip!=null)placeStrip.setVisibility(View.GONE);
         mapStatus.setAlpha(1); mapStatus.setVisibility(View.VISIBLE); mapStatus.setText(message);
         updateMapFallback();
     }
@@ -262,13 +287,17 @@ public final class MainActivity extends Activity {
         toast("'"+q+"' 검색 결과가 없어요");
     }
     private void drawSheet() {
-        if(sheet==null)return; sheet.removeAllViews(); AppData.Place p=data.place(selected); if(p==null)return;
+        if(sheet==null)return;
+        sheet.removeAllViews();
+        if(selected==null||selected.isEmpty()){sheet.setVisibility(View.GONE);return;}
+        AppData.Place p=data.place(selected); if(p==null){sheet.setVisibility(View.GONE);return;}
+        sheet.setVisibility(View.VISIBLE);
         if(!expanded) {
             Button peek=button(symbol(p.type)+"  "+p.name+"  ›",WHITE,INK); sheet.addView(peek,new LinearLayout.LayoutParams(-1,dp(56)));peek.setOnClickListener(v->{expanded=true;drawSheetAnimated();updateBackHandler();});return;
         }
         LinearLayout header=horizontal();header.setGravity(Gravity.CENTER_VERTICAL);sheet.addView(header);
         TextView title=text(symbol(p.type)+"  "+(selectedItem==null?p.name:itemTitle(selectedItem)),19,INK,true);header.addView(title,new LinearLayout.LayoutParams(0,dp(42),1));
-        Button close=button("✕",WHITE,SUB);header.addView(close);close.setOnClickListener(v->{expanded=false;selectedItem=null;drawSheetAnimated();updateBackHandler();});
+        Button close=button("✕",WHITE,SUB);header.addView(close);close.setOnClickListener(v->{expanded=false;selected=null;selectedItem=null;drawSheetAnimated();updateBackHandler();});
         ScrollView scroll=new ScrollView(this); LinearLayout body=vertical();scroll.addView(body);sheet.addView(scroll,new LinearLayout.LayoutParams(-1,dp(p.type.equals("food")?318:270)));
         if(p.type.equals("food")) drawFood(body,p); else if(p.type.equals("stop")) drawStop(body,p); else drawHub(body,p);
     }
@@ -303,21 +332,25 @@ public final class MainActivity extends Activity {
         note(body,unit+"  "+m.optString("name")+price);
     }
     private void drawStop(LinearLayout body,AppData.Place p) {
-        note(body,"운행 시간은 예시입니다. 실시간 도착 정보가 아닙니다.");
-        for(int i=0;i<p.next.length;i++) note(body,(i==0?"다음 셔틀":(i+1)+"번째 셔틀")+" · 예시 "+p.next[i]+"분");
-        Button route=button("길찾기",WHITE,TEAL);body.addView(route,new LinearLayout.LayoutParams(-1,dp(48)));route.setOnClickListener(v->directions(p));
+        note(body,"이 앱은 도착 예정 시간을 제공하지 않습니다. 운행 여부와 정류장 위치는 서울대학교 공식 안내에서 확인해 주세요.");
+        Button live=button("공식 셔틀 위치 확인",TEAL,WHITE);
+        body.addView(live,new LinearLayout.LayoutParams(-1,dp(48)));
+        live.setOnClickListener(v->openPolicy("https://shuttlebus.snu.ac.kr/mobile/arround/arroundList.action"));
+        Button route=button("공식 노선·운행시간",WHITE,TEAL);
+        body.addView(route,new LinearLayout.LayoutParams(-1,dp(48)));
+        route.setOnClickListener(v->openPolicy("https://www.snu.ac.kr/about/gwanak/shuttles/campus_shuttles"));
     }
     private void drawHub(LinearLayout body,AppData.Place p) {
         if(selectedItem!=null) {AppData.Item item=findItem(selectedItem);if(item!=null){drawItem(body,p,item);return;}}
-        note(body,"위치 참고: "+p.storage+" · 실제 보관 여부는 현장에서 확인하세요.");
+        note(body,"이 거점은 기기 체험용입니다. 실제 보관 장소나 인계 장소가 아닙니다.");
         List<AppData.Item> list=data.hubItems(p.id); if(list.isEmpty())note(body,"이 기기에 저장된 습득물이 없어요");
         for(AppData.Item i:list)itemRow(body,i,()->select(i.hub,i.id));
     }
     private void drawItem(LinearLayout body,AppData.Place p,AppData.Item i) {
-        photo(body,i.photo,160);note(body,"습득 장소: "+i.found);note(body,"습득 시각: "+time(i.at));note(body,"보관 위치 참고: "+p.storage);note(body,"특징: "+i.feat);
+        photo(body,i.photo,160);note(body,"습득 장소: "+i.found);note(body,"습득 시각: "+time(i.at));note(body,"체험용 기록 · 실제 보관처가 아닙니다");note(body,"특징: "+i.feat);
         boolean requested=false;for(AppData.Claim c:data.claims)if(c.itemId.equals(i.id))requested=true;
         if(requested)note(body,"이 기기에 확인 요청 초안이 저장되어 있어요. 운영팀에 자동 전달되지는 않습니다.");
-        else {Button claim=button("내 물건이에요",TEAL,WHITE);body.addView(claim,new LinearLayout.LayoutParams(-1,dp(50)));claim.setOnClickListener(v->claimDialog(i));}
+        else {Button claim=button("체험 수령 요청 저장",TEAL,WHITE);body.addView(claim,new LinearLayout.LayoutParams(-1,dp(50)));claim.setOnClickListener(v->claimDialog(i));}
     }
     private void claimDialog(AppData.Item i) {
         LinearLayout form=form(); note(form,"사진에 없는 특징과 연락처를 입력하세요. 현재 요청은 이 기기에만 저장됩니다.");
@@ -344,6 +377,7 @@ public final class MainActivity extends Activity {
         }
         tab=next;
         if(!next.equals("home"))drawOther();
+        if(next.equals("found")||next.equals("report"))refreshServerData(false);
         activePage=incoming;
         updateNav();
         updateBackHandler();
@@ -372,7 +406,7 @@ public final class MainActivity extends Activity {
     }
     private void buildNav() {
         nav.removeAllViews(); navButtons.clear();
-        for(String[] t:new String[][]{{"home","⌂\n홈"},{"found","▣\n분실물 발견"},{"report","▤\n내 분실 신고"},{"me","◉\n내 정보"}}) {
+        for(String[] t:new String[][]{{"home","⌂\n홈"},{"found","▣\n습득물"},{"report","▤\n분실 신고"},{"me","◉\n내 정보"}}) {
             Button b=button(t[1],WHITE,tab.equals(t[0])?TEAL:SUB);
             b.setTextSize(12); nav.addView(b,new LinearLayout.LayoutParams(0,-1,1));
             navButtons.put(t[0],b); b.setOnClickListener(v->showTab(t[0]));
@@ -390,40 +424,117 @@ public final class MainActivity extends Activity {
         if(tab.equals("found"))drawFound(content);else if(tab.equals("report"))drawReport(content);else drawMe(content);
     }
     private void drawFound(LinearLayout c) {
-        title(c,"분실물 발견");note(c,"이 기기에 등록된 습득물만 보여요. 다른 사용자와 공유되지 않습니다.");
+        title(c,"분실물 발견");
+        Button refresh=button("공개 목록 새로고침",WHITE,TEAL);
+        c.addView(refresh,new LinearLayout.LayoutParams(-1,dp(44)));
+        refresh.setOnClickListener(v->refreshServerData(true));
+        if(!service.configured())note(c,"서버 설정이 없어 공개 습득물을 불러올 수 없어요.");
+        else if(serverLoading)note(c,"공개 습득물을 불러오는 중이에요…");
+        else if(!serverError.isEmpty())note(c,serverError);
         HorizontalScrollView hv=new HorizontalScrollView(this);LinearLayout kinds=horizontal();hv.addView(kinds);c.addView(hv);
         for(String k:concat("전체",AppData.KINDS)){Button b=button(k,kindFilter.equals(k)?TEAL:WHITE,kindFilter.equals(k)?WHITE:INK);kinds.addView(b);b.setOnClickListener(v->{kindFilter=k;drawOther();});}
-        List<AppData.Item> list=data.visibleItems();int count=0;for(AppData.Item i:list)if(kindFilter.equals("전체")||kindFilter.equals(i.kind)){itemRow(c,i,()->select(i.hub,i.id));count++;}
-        if(count==0)note(c,"등록된 분실물이 없어요");
+        section(c,"운영팀 공개 습득물");int count=0;
+        for(int n=0;n<publicItems.length();n++){JSONObject item=publicItems.optJSONObject(n);if(item==null)continue;
+            String category=item.optString("category");if(!matchesServerCategory(kindFilter,category))continue;
+            Button row=button(item.optString("title")+" · "+item.optString("place"),WHITE,INK);
+            c.addView(row,new LinearLayout.LayoutParams(-1,dp(56)));row.setOnClickListener(v->showServerItem(item));count++;
+        }
+        if(count==0&&!serverLoading&&serverError.isEmpty()){
+            note(c,"현재 공개된 습득물이 없어요. 분실했다면 신고를 남길 수 있어요.");
+            Button report=button("분실 신고하기",TEAL,WHITE);
+            c.addView(report,new LinearLayout.LayoutParams(-1,dp(48)));
+            report.setOnClickListener(v->showTab("report"));
+        }
+        section(c,"이 기기의 체험 항목");note(c,"여기에 등록한 물건은 서버에 공개되지 않으며 수령 요청도 운영팀에 전달되지 않아요.");
+        List<AppData.Item> list=data.visibleItems();count=0;for(AppData.Item i:list)if(kindFilter.equals("전체")||kindFilter.equals(i.kind)){itemRow(c,i,()->select(i.hub,i.id));count++;}
+        if(count==0)note(c,"이 기기에 저장된 항목이 없어요.");
     }
     private void drawReport(LinearLayout c) {
-        title(c,"내 분실 신고"); note(c,"신고와 매칭 결과는 이 기기에만 저장됩니다. 운영팀이나 다른 사용자에게 전송되지 않습니다.");
+        title(c,"내 분실 신고");note(c,service.signedIn()?"서버에 접수된 내 신고와 수령 요청을 확인할 수 있어요.":"서버 신고를 제출하려면 로그인해 주세요.");
         section(c,"분실 신고 등록");Spinner kind=spinner(c,AppData.KINDS);EditText place=input(c,"잃어버린 곳",false);EditText feat=input(c,"특징 (색상, 브랜드 등)",false);
+        kind.setSelection(lostKindDraft);place.setText(lostPlaceDraft);feat.setText(lostDescriptionDraft);
+        kind.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent,View view,int position,long id) {
+                if(position!=lostKindDraft){lostKindDraft=position;reportDraftDirty=true;}
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        watchDraft(place,true);watchDraft(feat,false);
         Button date=button("분실일: "+lostDate,WHITE,INK);c.addView(date);date.setOnClickListener(v->datePicker(date));
-        Button submit=button("신고 저장",TEAL,WHITE);c.addView(submit,new LinearLayout.LayoutParams(-1,dp(50)));submit.setOnClickListener(v->{String p=place.getText().toString().trim();if(p.isEmpty()){toast("잃어버린 곳을 입력해 주세요");return;}
-            JSONObject j=new JSONObject();try{j.put("id",java.util.UUID.randomUUID().toString());j.put("kind",kind.getSelectedItem().toString());j.put("place",p);j.put("date",lostDate.toString());j.put("feat",feat.getText().toString().trim());}catch(Exception ignored){}
-            data.lost.add(0,new AppData.Lost(j));data.save();drawOther();toast("이 기기에 신고를 저장했어요");});
-        section(c,"찾은 후보 "+data.matches().size()+"건");if(data.matches().isEmpty())note(c,"아직 같은 종류의 습득물이 없어요");for(AppData.Item i:data.matches())itemRow(c,i,()->select(i.hub,i.id));
-        section(c,"내 신고 "+data.lost.size()+"건");if(data.lost.isEmpty())note(c,"등록한 신고가 없어요");
-        for(AppData.Lost l:data.lost){LinearLayout r=horizontal();c.addView(r);TextView t=text(l.kind+" · "+l.place+" · "+l.date,15,INK,true);r.addView(t,new LinearLayout.LayoutParams(0,dp(50),1));Button del=button("삭제",WHITE,SUB);r.addView(del);del.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("이 신고를 삭제할까요?").setNegativeButton("취소",null).setPositiveButton("삭제",(d,w)->{data.lost.remove(l);data.save();drawOther();}).show());}
-        section(c,"수령 확인 요청 "+data.claims.size()+"건");if(data.claims.isEmpty())note(c,"저장된 요청이 없어요");
+        Button submit=button("서버에 분실 신고 접수",TEAL,WHITE);c.addView(submit,new LinearLayout.LayoutParams(-1,dp(50)));submit.setOnClickListener(v->{String p=place.getText().toString().trim(),description=feat.getText().toString().trim();
+            if(p.length()<2||p.length()>200||description.length()>2000){toast("분실 장소는 2~200자, 특징은 2000자 이내로 입력해 주세요");return;}
+            String category=kind.getSelectedItem().toString();LocalDate dateValue=lostDate;submit.setEnabled(false);
+            if(!service.signedIn()) {
+                authDialog(false,()->submitLostCase(category,p,dateValue,description,submit));
+                submit.setEnabled(true);
+                return;
+            }
+            submitLostCase(category,p,dateValue,description,submit);
+        });
+        section(c,"서버에 접수된 내 신고 "+serverCases.length()+"건");if(serverCases.length()==0)note(c,"접수된 신고가 없어요.");
+        for(int n=0;n<serverCases.length();n++){JSONObject item=serverCases.optJSONObject(n);if(item!=null)note(c,item.optString("title")+" · "+item.optString("last_seen_place")+" · "+item.optString("status"));}
+        section(c,"서버 수령 요청 "+serverClaims.length()+"건");if(serverClaims.length()==0)note(c,"접수된 수령 요청이 없어요.");
+        for(int n=0;n<serverClaims.length();n++){JSONObject item=serverClaims.optJSONObject(n);if(item!=null){JSONObject found=item.optJSONObject("found_items");note(c,(found==null?"습득물":found.optString("title"))+" · "+item.optString("status"));}}
+        section(c,"이전 기기 저장 신고 "+data.lost.size()+"건");note(c,"이 기록은 서버에 제출되지 않았어요. 필요한 항목만 직접 제출하세요.");
+        for(AppData.Lost l:data.lost){note(c,l.kind+" · "+l.place+" · "+l.date);Button upload=button("이 신고를 서버에 접수",WHITE,TEAL);c.addView(upload);upload.setOnClickListener(v->uploadLegacyCase(l,upload));}
+        section(c,"이전 기기 저장 수령 요청 "+data.claims.size()+"건");note(c,"이 요청들은 서버 습득물과 연결되지 않아 자동 제출할 수 없어요.");
         for(AppData.Claim claim:data.claims){note(c,claim.title+" · "+time(claim.at)+(claim.done?" · 수령 완료":" · 이 기기에만 저장됨"));if(!claim.done){Button done=button("수령 완료 체크",WHITE,TEAL);c.addView(done);done.setOnClickListener(v->{claim.done=true;data.claimed.add(claim.itemId);data.save();drawOther();});}}
+    }
+    private void submitLostCase(String category,String place,LocalDate date,String description,Button submit) {
+        submit.setEnabled(false);
+        runServerTask(()->service.createCase(category,place,date,description),
+            ()->{lostPlaceDraft="";lostDescriptionDraft="";lostKindDraft=0;reportDraftDirty=false;
+                refreshServerData(true);toast("서버에 신고를 접수했어요");},
+            ()->submit.setEnabled(true));
+    }
+    private void uploadLegacyCase(AppData.Lost lost,Button upload) {
+        if(!service.signedIn()) {
+            authDialog(false,()->uploadLegacyCase(lost,upload),"로그인 후 선택한 기기 저장 신고를 서버에 접수합니다.");
+            return;
+        }
+        upload.setEnabled(false);
+        LocalDate parsed;
+        try{parsed=LocalDate.parse(lost.date);}catch(Exception e){parsed=LocalDate.now(AppData.SEOUL);}
+        final LocalDate date=parsed;
+        runServerTask(()->service.createCase(lost.kind,lost.place,date,lost.feat),
+            ()->{data.lost.remove(lost);data.save();refreshServerData(true);toast("서버에 접수했어요");},
+            ()->upload.setEnabled(true));
+    }
+    private void watchDraft(EditText field,boolean place) {
+        field.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            @Override public void onTextChanged(CharSequence s,int start,int before,int count) {
+                if(place)lostPlaceDraft=s.toString();else lostDescriptionDraft=s.toString();
+                reportDraftDirty=true;
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
     }
     private void datePicker(Button target) {LocalDate d=lostDate;new DatePickerDialog(this,(view,y,m,day)->{LocalDate chosen=LocalDate.of(y,m+1,day);if(chosen.isAfter(LocalDate.now(AppData.SEOUL))){toast("미래 날짜는 선택할 수 없어요");return;}lostDate=chosen;target.setText("분실일: "+chosen);},d.getYear(),d.getMonthValue()-1,d.getDayOfMonth()).show();}
     private void drawMe(LinearLayout c) {
-        title(c,"내 정보");note(c,"가입 계정이 없는 로컬 버전입니다. 사진·신고·연락처는 이 기기에만 저장됩니다.");
-        section(c,"습득물 등록");note(c,"공개 등록이 아닙니다. 신분증과 카드 번호가 보이는 사진은 선택하지 마세요.");
+        title(c,"내 정보");section(c,"계정");
+        if(!service.configured())note(c,"Supabase 서버 설정이 없습니다. 빌드 설정을 확인해 주세요.");
+        else if(service.signedIn()) {note(c,"로그인: "+service.email());Button logout=button("로그아웃",WHITE,TEAL);c.addView(logout);logout.setOnClickListener(v->runServerTask(()->service.signOut(),()->{serviceEpoch++;serverLoading=false;lastServerFetch=0;serverCases=new JSONArray();serverClaims=new JSONArray();drawOther();toast("로그아웃했어요");},null));
+            Button delete=button("계정 및 서버 데이터 삭제",WHITE,ORANGE);c.addView(delete);delete.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("계정 삭제").setMessage("계정과 연결된 서버 신고·수령 요청이 삭제됩니다. 이 기기의 체험 항목은 아래에서 별도로 삭제할 수 있어요.").setNegativeButton("취소",null).setPositiveButton("계정 삭제",(d,w)->runServerTask(()->service.deleteAccount(),()->{serviceEpoch++;serverLoading=false;lastServerFetch=0;serverCases=new JSONArray();serverClaims=new JSONArray();drawOther();toast("계정이 삭제되었어요");},null)).show());
+        } else {Button login=button("이메일 로그인",TEAL,WHITE);c.addView(login);login.setOnClickListener(v->authDialog(false));
+            if(BuildConfig.ENABLE_SIGNUP&&!BuildConfig.PRIVACY_URL.isEmpty()&&!BuildConfig.TERMS_URL.isEmpty()){Button signup=button("이메일 회원가입",WHITE,TEAL);c.addView(signup);signup.setOnClickListener(v->authDialog(true));}
+            else note(c,"공개 정책 페이지와 운영 절차를 확인할 때까지 신규 가입은 열지 않습니다.");}
+        note(c,"기기 체험 항목의 사진·연락처는 서버에 전송되지 않아요.");
+        section(c,"기기 체험용 습득물");note(c,"이 기록은 관리자에게 접수되지 않습니다. 신분증과 카드 번호가 보이는 사진은 선택하지 마세요.");
         photoButton=button(photoBase64.isEmpty()?"사진 선택":"사진 선택됨",WHITE,TEAL);c.addView(photoButton);photoButton.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("image/*");startActivityForResult(Intent.createChooser(i,"사진 선택"),PICK_PHOTO);});
         EditText name=input(c,"물건 이름",false);Spinner kind=spinner(c,AppData.KINDS);EditText feat=input(c,"사진에 보이는 특징",false);EditText found=input(c,"습득 장소",false);
         List<AppData.Place> hubs=data.hubs();String[] names=new String[hubs.size()];for(int i=0;i<hubs.size();i++)names[i]=hubs.get(i).name;Spinner hub=spinner(c,names);
-        Button add=button("이 기기에 등록",TEAL,WHITE);c.addView(add,new LinearLayout.LayoutParams(-1,dp(52)));add.setOnClickListener(v->{String n=name.getText().toString().trim(),f=found.getText().toString().trim();if(n.isEmpty()||f.isEmpty()||hubs.isEmpty()){toast("이름과 습득 장소를 입력해 주세요");return;}
+        Button add=button("이 기기에 체험 항목 저장",TEAL,WHITE);c.addView(add,new LinearLayout.LayoutParams(-1,dp(52)));add.setOnClickListener(v->{String n=name.getText().toString().trim(),f=found.getText().toString().trim();if(n.isEmpty()||f.isEmpty()||hubs.isEmpty()){toast("이름과 습득 장소를 입력해 주세요");return;}
             JSONObject j=new JSONObject();try{j.put("id",java.util.UUID.randomUUID().toString());j.put("hub",hubs.get(hub.getSelectedItemPosition()).id);j.put("kind",kind.getSelectedItem().toString());j.put("title",n);j.put("feat",feat.getText().toString().trim());j.put("found",f);j.put("photo",photoBase64);j.put("at",System.currentTimeMillis());}catch(Exception ignored){}
-            data.items.add(0,new AppData.Item(j));data.save();photoBase64="";drawOther();toast("이 기기에 등록했어요");});
+            data.items.add(0,new AppData.Item(j));data.save();photoBase64="";drawOther();
+            new AlertDialog.Builder(this).setTitle("체험 항목 저장됨")
+                .setMessage("이 기기에만 저장했습니다. 서버와 관리자에게는 전달되지 않았어요.")
+                .setNegativeButton("닫기",null)
+                .setPositiveButton("체험 목록 보기",(d,w)->showTab("found")).show();});
         section(c,"내가 등록한 습득물 "+data.items.size()+"건");if(data.items.isEmpty())note(c,"아직 등록한 항목이 없어요");for(AppData.Item i:data.items)itemRow(c,i,()->select(i.hub,i.id));
         section(c,"데이터 관리");Button erase=button("이 기기의 모든 데이터 삭제",WHITE,ORANGE);c.addView(erase);erase.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("모든 데이터 삭제").setMessage("등록한 습득물, 신고, 요청 및 사진을 이 기기에서 삭제합니다.").setNegativeButton("취소",null).setPositiveButton("삭제",(d,w)->{data.eraseAll();photoBase64="";drawOther();}).show());
-        Button privacy=button("개인정보 처리 안내",WHITE,TEAL);c.addView(privacy);privacy.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("개인정보 처리 안내")
-            .setMessage("찾아줘 Android는 계정 없이 동작합니다. 사용자가 입력한 사진, 습득물, 분실 신고, 수령 요청 및 연락처는 이 기기의 앱 전용 저장소에 저장됩니다. 사진은 축소·재인코딩해 메타데이터를 제거합니다. 이 데이터는 자동으로 운영팀이나 다른 사용자에게 전송되지 않으며, 위의 '모든 데이터 삭제'에서 지울 수 있습니다. 식단은 찾아줘 웹 API에서 받아 캐시하고, 지도 표시에는 카카오 지도 서비스와 통신합니다.")
-            .setPositiveButton("확인",null).show());
+        Button privacy=button("개인정보 처리방침",WHITE,TEAL);c.addView(privacy);privacy.setOnClickListener(v->openPolicy(BuildConfig.PRIVACY_URL));
+        Button terms=button("이용약관",WHITE,TEAL);c.addView(terms);terms.setOnClickListener(v->openPolicy(BuildConfig.TERMS_URL));
     }
     @Override protected void onActivityResult(int req,int result,Intent intent) {super.onActivityResult(req,result,intent);if(req!=PICK_PHOTO||result!=RESULT_OK||intent==null||intent.getData()==null)return;
         try {photoBase64=readPhoto(intent.getData());toast("사진을 선택했어요. 메타데이터는 저장하지 않아요");if(photoButton!=null)photoButton.setText("사진 선택됨");}
@@ -441,6 +552,89 @@ public final class MainActivity extends Activity {
         Bitmap small=Bitmap.createScaledBitmap(rotated,Math.max(1,(int)(rotated.getWidth()*scale)),Math.max(1,(int)(rotated.getHeight()*scale)),true);
         ByteArrayOutputStream out=new ByteArrayOutputStream();small.compress(Bitmap.CompressFormat.JPEG,75,out);
         if(small!=rotated)small.recycle();rotated.recycle();return Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
+    }
+    private void refreshServerData(boolean force) {
+        if(!service.configured()||serverLoading)return;
+        long now=System.currentTimeMillis();if(!force&&now-lastServerFetch<60_000)return;
+        lastServerFetch=now;serverLoading=true;int epoch=serviceEpoch;
+        if(tab.equals("found")||tab.equals("me"))drawOther();
+        new Thread(()->{
+            JSONArray items=new JSONArray(),cases=new JSONArray(),claims=new JSONArray();String error="";
+            try {items=service.listPublicItems();if(service.signedIn()){cases=service.listMyCases();claims=service.listMyClaims();}}
+            catch(Exception e){error="서버 자료를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.";Log.w("ChajajwoServer","Load failed",e);}
+            JSONArray resultItems=items,resultCases=cases,resultClaims=claims;String resultError=error;
+            runOnUiThread(()->{if(epoch!=serviceEpoch||isFinishing()||isDestroyed())return;
+                if(resultError.isEmpty()){publicItems=resultItems;serverCases=resultCases;serverClaims=resultClaims;}
+                serverError=resultError;serverLoading=false;
+                if(!tab.equals("home")&&!(tab.equals("report")&&reportDraftDirty))drawOther();
+            });
+        }).start();
+    }
+    @FunctionalInterface private interface ServerAction {void run() throws Exception;}
+    private void runServerTask(ServerAction action,Runnable success,Runnable failureUi) {
+        new Thread(()->{try{action.run();runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())success.run();});}
+            catch(Exception error){Log.w("ChajajwoServer","Request failed",error);runOnUiThread(()->{if(isFinishing()||isDestroyed())return;
+                if(failureUi!=null)failureUi.run();
+                new AlertDialog.Builder(this).setTitle("서버 요청 실패").setMessage(error.getMessage()==null?"네트워크 연결을 확인해 주세요.":error.getMessage()).setPositiveButton("확인",null).show();
+            });}}).start();
+    }
+    private void showServerItem(JSONObject item) {
+        JSONObject org=item.optJSONObject("organizations");String orgName=org==null?"운영팀":org.optString("name","운영팀");
+        String detail="종류: "+item.optString("category")+"\n습득 장소: "+item.optString("place")+"\n등록 기관: "+orgName+"\n\n"+item.optString("description");
+        new AlertDialog.Builder(this).setTitle(item.optString("title")).setMessage(detail).setNegativeButton("닫기",null)
+            .setPositiveButton("내 물건이에요",(d,w)->claimServerItem(item)).show();
+    }
+    private void claimServerItem(JSONObject item) {
+        if(!service.signedIn()){
+            authDialog(false,()->claimServerItem(item),"로그인 후 수령 확인 요청을 작성할 수 있어요.");
+            return;
+        }
+        LinearLayout form=form();note(form,"사진에 보이지 않는 특징을 8자 이상 적어 주세요. 서버 정책에 따라 본인 확인이 완료된 계정만 요청할 수 있어요.");
+        EditText message=input(form,"물건의 고유한 특징",true);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("수령 확인 요청").setView(form).setNegativeButton("취소",null).setPositiveButton("서버에 접수",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(clicked->{String text=message.getText().toString().trim();
+            if(text.length()<8||text.length()>1000){toast("특징을 8~1000자로 입력해 주세요");return;}
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            runServerTask(()->service.createClaim(item.optString("id"),text),()->{dialog.dismiss();refreshServerData(true);toast("수령 요청을 서버에 접수했어요");},()->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true));
+        }));dialog.show();
+    }
+    private void authDialog(boolean signup) {authDialog(signup,null,null);}
+    private void authDialog(boolean signup,Runnable afterLogin) {
+        authDialog(signup,afterLogin,"로그인하면 작성한 분실 신고가 서버에 접수됩니다.");
+    }
+    private void authDialog(boolean signup,Runnable afterLogin,String pendingAction) {
+        LinearLayout form=form();
+        if(afterLogin!=null)note(form,pendingAction);
+        EditText email=input(form,"이메일",false);email.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText password=input(form,"비밀번호 (6자 이상)",false);password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        CheckBox consent=null;
+        if(signup){note(form,"가입 후 이메일 확인 링크를 눌러야 로그인할 수 있어요.");consent=new CheckBox(this);consent.setText("이용약관 및 개인정보처리방침에 동의합니다");form.addView(consent);
+            Button terms=button("이용약관 보기",WHITE,TEAL);form.addView(terms);terms.setOnClickListener(v->openPolicy(BuildConfig.TERMS_URL));
+            Button privacy=button("개인정보처리방침 보기",WHITE,TEAL);form.addView(privacy);privacy.setOnClickListener(v->openPolicy(BuildConfig.PRIVACY_URL));}
+        final CheckBox agreed=consent;
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(signup?"이메일 회원가입":"이메일 로그인").setView(form).setNegativeButton("취소",null).setPositiveButton(signup?"가입":"로그인",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(clicked->{String e=email.getText().toString().trim(),p=password.getText().toString();
+            if(!android.util.Patterns.EMAIL_ADDRESS.matcher(e).matches()||p.length()<6){toast("이메일과 6자 이상의 비밀번호를 입력해 주세요");return;}
+            if(signup&&(agreed==null||!agreed.isChecked())){toast("약관과 개인정보처리방침에 동의해 주세요");return;}
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            runServerTask(()->{if(signup){boolean active=service.signUp(e,p);if(!active)return;}else service.signIn(e,p);},()->{
+                dialog.dismiss();serviceEpoch++;serverLoading=false;lastServerFetch=0;
+                if(tab.equals("me"))drawOther();
+                if(afterLogin!=null && service.signedIn())afterLogin.run();
+                else refreshServerData(true);
+                toast(signup?(service.signedIn()?"가입 및 로그인되었어요":"확인 메일을 보냈어요. 확인 후 로그인해 주세요."):"로그인했어요");
+            },()->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true));
+        }));dialog.show();
+    }
+    private void openPolicy(String url) {
+        if(url.isEmpty()){toast("공개 정책 페이지 주소가 설정되지 않았어요");return;}
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("페이지를 열 수 없어요");}
+    }
+    private static boolean matchesServerCategory(String filter,String category) {
+        if(filter.equals("전체")||filter.equals(category))return true;
+        if(category.equals("지갑·가방"))return filter.equals("지갑")||filter.equals("가방");
+        if(category.equals("의류·소품"))return filter.equals("의류");
+        return category.equals("기타")&&(filter.equals("학생증")||filter.equals("우산")||filter.equals("기타"));
     }
     private void refreshDining() {long now=System.currentTimeMillis();if(now-lastDiningFetch<600_000)return;lastDiningFetch=now;
         new Thread(()->{HttpURLConnection conn=null;try{conn=(HttpURLConnection)new URL(AppData.ENDPOINT).openConnection();conn.setConnectTimeout(10000);conn.setReadTimeout(20000);if(conn.getResponseCode()!=200)return;
