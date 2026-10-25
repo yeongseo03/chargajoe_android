@@ -14,10 +14,15 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
 import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.transition.AutoTransition;
 import android.transition.TransitionManager;
 import android.util.Base64;
@@ -86,6 +91,15 @@ public final class MainActivity extends Activity {
     private KakaoMap kakaoMap;
     private final Map<String,Label> pins=new HashMap<>();
     private final Map<String,Button> filterButtons=new HashMap<>(), navButtons=new HashMap<>();
+    private final Map<String,ShuttleTracker.Route> shuttleRoutes=new HashMap<>();
+    private final ShuttleTracker shuttleTracker=new ShuttleTracker();
+    private final Handler shuttleHandler=new Handler(Looper.getMainLooper());
+    private String shuttleRouteId="41946",shuttleError="";
+    private boolean shuttlePending=false;
+    private ShuttleDiagramView shuttleDiagram;
+    private TextView shuttleStatus;
+    private LinearLayout shuttleVehicleList;
+    private final Runnable shuttleTick=new Runnable(){@Override public void run(){if(!tab.equals("shuttle"))return;refreshShuttle();shuttleHandler.postDelayed(this,5000);}};
     private String tab="home", filter="all", kindFilter="전체", selected, selectedItem, photoBase64="";
     private String lostPlaceDraft="", lostDescriptionDraft="";
     private int lostKindDraft=0;
@@ -103,6 +117,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         data=new AppData(this);
         service=new SupabaseApi(this);
+        loadShuttleRoutes();
         selected=null;
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(WHITE);
         root=vertical(); root.setBackgroundColor(BG);
@@ -116,11 +131,11 @@ public final class MainActivity extends Activity {
         root.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         home=vertical(); home.setBackgroundColor(BG); body.addView(home,new FrameLayout.LayoutParams(-1,-1));
         activePage=home;
-        nav=horizontal(); nav.setBackgroundColor(WHITE); root.addView(nav,new LinearLayout.LayoutParams(-1,dp(64)));
+        nav=horizontal(); nav.setBackgroundColor(WHITE);nav.setElevation(dp(8));nav.setPadding(dp(5),dp(4),dp(5),dp(4)); root.addView(nav,new LinearLayout.LayoutParams(-1,dp(68)));
         buildHome(); buildNav(); refreshDining(); refreshServerData(true);
     }
-    @Override protected void onResume() {super.onResume(); if(mapView!=null && !BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) mapView.resume(); refreshDining(); if(service!=null)refreshServerData(false);}
-    @Override protected void onPause() {if(mapView!=null && !BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) mapView.pause(); super.onPause();}
+    @Override protected void onResume() {super.onResume(); if(mapView!=null && !BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) mapView.resume(); refreshDining(); if(service!=null)refreshServerData(false);if(tab.equals("shuttle"))startShuttlePolling();}
+    @Override protected void onPause() {shuttleHandler.removeCallbacks(shuttleTick);if(mapView!=null && !BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) mapView.pause(); super.onPause();}
     @Override protected void onDestroy() {if(mapView!=null && !BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) mapView.finish();super.onDestroy();}
     @Override public void onBackPressed() {handleBackNavigation();}
     private void handleBackNavigation() {
@@ -144,7 +159,7 @@ public final class MainActivity extends Activity {
         home.removeAllViews();
         LinearLayout top=vertical(); top.setPadding(dp(16),dp(8),dp(16),dp(8)); top.setBackgroundColor(BG); home.addView(top);
         LinearLayout row=horizontal(); row.setGravity(Gravity.CENTER_VERTICAL); top.addView(row);
-        TextView brand=text("찾아줘",18,INK,true); brand.setSingleLine(true);
+        TextView brand=text("찾아줘",21,INK,true); brand.setSingleLine(true);
         row.addView(brand,new LinearLayout.LayoutParams(0,dp(44),1));
         Button campus=button("서울대",WHITE,INK); campus.setTextSize(12);
         row.addView(campus,new LinearLayout.LayoutParams(dp(76),dp(44)));
@@ -152,7 +167,7 @@ public final class MainActivity extends Activity {
         Button bell=button("알림",WHITE,INK); bell.setTextSize(12);
         row.addView(bell,new LinearLayout.LayoutParams(dp(52),dp(44)));
         bell.setOnClickListener(v->{int n=data.matches().size();toast(n==0?"새 알림이 없어요":"비슷한 항목 "+n+"건이 있어요");if(n>0)showTab("report");});
-        search=new EditText(this); search.setSingleLine(true); search.setTextSize(15); search.setHint("장소나 분실물을 검색하세요");
+        search=new EditText(this); search.setSingleLine(true); search.setTextSize(15); search.setHint("장소나 분실물을 검색하세요");search.setHintTextColor(0xFF88969B);
         search.setBackground(bg(WHITE,14)); search.setPadding(dp(14),0,dp(14),0); LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(48)); sp.topMargin=dp(8); top.addView(search,sp);
         search.setImeOptions(3); search.setOnEditorActionListener((v,action,event)->{search();return true;});
         HorizontalScrollView chips=new HorizontalScrollView(this); chips.setHorizontalScrollBarEnabled(false); LinearLayout cr=horizontal(); chips.addView(cr);
@@ -332,10 +347,10 @@ public final class MainActivity extends Activity {
         note(body,unit+"  "+m.optString("name")+price);
     }
     private void drawStop(LinearLayout body,AppData.Place p) {
-        note(body,"이 앱은 도착 예정 시간을 제공하지 않습니다. 운행 여부와 정류장 위치는 서울대학교 공식 안내에서 확인해 주세요.");
-        Button live=button("공식 셔틀 위치 확인",TEAL,WHITE);
+        note(body,"운행사 노선도 좌표로 셔틀 위치를 확인할 수 있어요. 실제 GPS 위치나 도착시간은 제공되지 않습니다.");
+        Button live=button("셔틀 위치 보기",TEAL,WHITE);
         body.addView(live,new LinearLayout.LayoutParams(-1,dp(48)));
-        live.setOnClickListener(v->openPolicy("https://shuttlebus.snu.ac.kr/mobile/arround/arroundList.action"));
+        live.setOnClickListener(v->showTab("shuttle"));
         Button route=button("공식 노선·운행시간",WHITE,TEAL);
         body.addView(route,new LinearLayout.LayoutParams(-1,dp(48)));
         route.setOnClickListener(v->openPolicy("https://www.snu.ac.kr/about/gwanak/shuttles/campus_shuttles"));
@@ -377,6 +392,8 @@ public final class MainActivity extends Activity {
         }
         tab=next;
         if(!next.equals("home"))drawOther();
+        shuttleHandler.removeCallbacks(shuttleTick);
+        if(next.equals("shuttle"))startShuttlePolling();
         if(next.equals("found")||next.equals("report"))refreshServerData(false);
         activePage=incoming;
         updateNav();
@@ -406,9 +423,10 @@ public final class MainActivity extends Activity {
     }
     private void buildNav() {
         nav.removeAllViews(); navButtons.clear();
-        for(String[] t:new String[][]{{"home","⌂\n홈"},{"found","▣\n습득물"},{"report","▤\n분실 신고"},{"me","◉\n내 정보"}}) {
-            Button b=button(t[1],WHITE,tab.equals(t[0])?TEAL:SUB);
-            b.setTextSize(12); nav.addView(b,new LinearLayout.LayoutParams(0,-1,1));
+        for(String[] t:new String[][]{{"home","⌂\n홈"},{"found","▣\n습득물"},{"shuttle","▥\n셔틀"},{"report","▤\n분실 신고"},{"me","◉\n내 정보"}}) {
+            boolean selected=t[0].equals(tab);
+            Button b=button(t[1],selected?0xFFE7F5F2:WHITE,selected?TEAL:SUB);
+            b.setTextSize(11);b.setPadding(0,0,0,0);b.setGravity(Gravity.CENTER);nav.addView(b,new LinearLayout.LayoutParams(0,-1,1));
             navButtons.put(t[0],b); b.setOnClickListener(v->showTab(t[0]));
         }
     }
@@ -416,12 +434,102 @@ public final class MainActivity extends Activity {
         for(Map.Entry<String,Button> entry:navButtons.entrySet()) {
             Button b=entry.getValue(); boolean selected=entry.getKey().equals(tab);
             b.setTextColor(selected?TEAL:SUB);
-            b.animate().scaleX(selected?1.04f:1).scaleY(selected?1.04f:1).setDuration(160).start();
+            b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x220F7F74),bg(selected?0xFFE7F5F2:WHITE,14),null));
+            b.animate().scaleX(selected?1.02f:1).scaleY(selected?1.02f:1).setDuration(160).start();
         }
     }
     private void drawOther() {
-        other.removeAllViews();ScrollView sc=new ScrollView(this);other.addView(sc,new LinearLayout.LayoutParams(-1,-1));LinearLayout content=vertical();content.setPadding(dp(16),dp(14),dp(16),dp(24));sc.addView(content);
-        if(tab.equals("found"))drawFound(content);else if(tab.equals("report"))drawReport(content);else drawMe(content);
+        other.removeAllViews();ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setClipToPadding(false);other.addView(sc,new LinearLayout.LayoutParams(-1,-1));LinearLayout content=vertical();content.setPadding(dp(18),dp(18),dp(18),dp(32));sc.addView(content);
+        if(tab.equals("found"))drawFound(content);else if(tab.equals("report"))drawReport(content);else if(tab.equals("shuttle"))drawShuttle(content);else drawMe(content);
+    }
+    private void loadShuttleRoutes(){
+        try{
+            JSONObject circular;
+            try(InputStream in=getAssets().open("shuttle-route.json")){circular=new JSONObject(AppData.read(in));}
+            ShuttleTracker.Route route=new ShuttleTracker.Route(circular);shuttleRoutes.put(route.id,route);
+            JSONArray others;
+            try(InputStream in=getAssets().open("shuttle-routes.json")){others=new JSONArray(AppData.read(in));}
+            for(int i=0;i<others.length();i++){
+                route=new ShuttleTracker.Route(others.getJSONObject(i));shuttleRoutes.put(route.id,route);
+            }
+        }catch(Exception error){Log.e("ChajajwoShuttle","Route data unavailable",error);}
+    }
+    private void drawShuttle(LinearLayout content){
+        title(content,"실시간 셔틀");
+        note(content,"운행사 노선도에서 확인된 위치를 표시합니다. GPS 좌표나 정확한 도착시간이 아닙니다.");
+        HorizontalScrollView strip=new HorizontalScrollView(this);strip.setHorizontalScrollBarEnabled(false);
+        LinearLayout choices=horizontal();choices.setPadding(0,dp(12),0,dp(12));strip.addView(choices);
+        for(String id:new String[]{"41946","41841","41842","41843"}){
+            ShuttleTracker.Route route=shuttleRoutes.get(id);if(route==null)continue;
+            boolean active=id.equals(shuttleRouteId);
+            Button choice=button(route.label,active?TEAL:WHITE,active?WHITE:INK);
+            choice.setContentDescription(route.label+(active?", 선택됨":""));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(44));lp.rightMargin=dp(8);choices.addView(choice,lp);
+            choice.setOnClickListener(v->{shuttleRouteId=id;drawOther();refreshShuttle();});
+        }
+        content.addView(strip,new LinearLayout.LayoutParams(-1,dp(72)));
+        shuttleStatus=text("위치를 확인하는 중이에요",14,INK,true);
+        shuttleStatus.setPadding(dp(14),0,dp(14),0);shuttleStatus.setBackground(bg(0xFFE8F5F2,13));
+        content.addView(shuttleStatus,new LinearLayout.LayoutParams(-1,dp(48)));
+        shuttleDiagram=new ShuttleDiagramView(this);
+        LinearLayout.LayoutParams diagramParams=new LinearLayout.LayoutParams(-1,dp(350));diagramParams.topMargin=dp(12);
+        shuttleDiagram.setBackground(bg(WHITE,20));content.addView(shuttleDiagram,diagramParams);
+        note(content,"● 노선도에서 확인한 위치 · 차량 좌표가 바뀔 때만 부드럽게 이동합니다.");
+        section(content,"운행 차량");
+        shuttleVehicleList=vertical();content.addView(shuttleVehicleList);
+        Button official=button("서울대 공식 셔틀 안내 열기  ↗",WHITE,TEAL);
+        LinearLayout.LayoutParams officialParams=new LinearLayout.LayoutParams(-1,dp(48));officialParams.topMargin=dp(18);content.addView(official,officialParams);
+        official.setOnClickListener(v->openPolicy("https://shuttlebus.snu.ac.kr/mobile/arround/arroundList.action"));
+        renderShuttle();
+    }
+    private void startShuttlePolling(){
+        shuttleHandler.removeCallbacks(shuttleTick);
+        if(!tab.equals("shuttle"))return;
+        shuttleHandler.post(shuttleTick);
+    }
+    private void refreshShuttle(){
+        if(shuttlePending||!tab.equals("shuttle")||!shuttleRoutes.containsKey(shuttleRouteId))return;
+        shuttlePending=true;final String routeId=shuttleRouteId;
+        new Thread(()->{
+            HttpURLConnection connection=null;JSONObject snapshot=null;String error="";
+            try{
+                connection=(HttpURLConnection)new URL("https://chajajwo-web-mu.vercel.app/api/shuttle?route="+routeId).openConnection();
+                connection.setConnectTimeout(7000);connection.setReadTimeout(7000);connection.setUseCaches(false);
+                if(connection.getResponseCode()!=200)throw new IllegalStateException("HTTP "+connection.getResponseCode());
+                try(InputStream in=connection.getInputStream()){snapshot=new JSONObject(AppData.read(in));}
+                if(!routeId.equals(snapshot.optString("routeId"))||snapshot.optJSONArray("vehicles")==null)throw new IllegalStateException("Invalid snapshot");
+            }catch(Exception e){error="위치 연결이 지연되고 있어요";Log.w("ChajajwoShuttle","Feed unavailable",e);}
+            finally{if(connection!=null)connection.disconnect();}
+            final JSONObject result=snapshot;final String message=error;
+            runOnUiThread(()->{
+                shuttlePending=false;
+                if(isFinishing()||isDestroyed())return;
+                if(!routeId.equals(shuttleRouteId)){if(tab.equals("shuttle"))refreshShuttle();return;}
+                shuttleError=message;
+                if(result!=null)shuttleTracker.update(shuttleRoutes.get(routeId),result,SystemClock.elapsedRealtime());
+                if(tab.equals("shuttle"))renderShuttle();
+            });
+        }).start();
+    }
+    private void renderShuttle(){
+        ShuttleTracker.Route route=shuttleRoutes.get(shuttleRouteId);
+        if(route==null||shuttleDiagram==null||shuttleStatus==null||shuttleVehicleList==null)return;
+        List<ShuttleTracker.Bus> buses=shuttleTracker.isRoute(shuttleRouteId)?shuttleTracker.buses():new ArrayList<>();
+        long now=SystemClock.elapsedRealtime();
+        boolean current=shuttleTracker.isRoute(shuttleRouteId)&&shuttleTracker.checkedAt>0&&now-shuttleTracker.checkedAt<20000&&shuttleError.isEmpty();
+        shuttleDiagram.setData(route,current?buses:new ArrayList<>());
+        shuttleStatus.setText(!shuttleError.isEmpty()?shuttleError:!current?"위치를 확인하는 중이에요":buses.isEmpty()?"현재 조회된 운행 차량이 없어요":buses.size()+"대 위치 확인 · 5초 간격 조회");
+        shuttleVehicleList.removeAllViews();
+        if(!current||buses.isEmpty()){note(shuttleVehicleList,current?"운행 시간과 차량 배치에 따라 표시되지 않을 수 있어요.":"연결이 복구되면 최근 위치를 다시 확인합니다.");return;}
+        for(ShuttleTracker.Bus bus:buses){
+            LinearLayout card=vertical();card.setPadding(dp(16),dp(10),dp(16),dp(10));card.setBackground(bg(WHITE,15));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(70));lp.bottomMargin=dp(8);shuttleVehicleList.addView(card,lp);
+            TextView heading=text("차량 "+bus.id+"  ·  다음 "+route.nextStop(bus.observed),15,INK,true);card.addView(heading);
+            long age=Math.max(0,(now-bus.movedAt)/1000);
+            String movement=bus.changes==0?"위치 첫 확인 · 이동 여부 미확인":age<12?"운행사 위치 변화를 최근 확인":age<60?"마지막 이동 확인 "+age+"초 전 · 현재 정차 여부 불명":"마지막 이동 확인 "+Math.round(age/60.0)+"분 전 · 위치 신뢰도 낮음";
+            TextView detail=text(movement,12,bus.changes>0&&age<20?TEAL:SUB,false);
+            card.addView(detail);
+        }
     }
     private void drawFound(LinearLayout c) {
         title(c,"분실물 발견");
@@ -643,9 +751,13 @@ public final class MainActivity extends Activity {
 
     private AppData.Item findItem(String id){for(AppData.Item i:data.visibleItems())if(i.id.equals(id))return i;return null;}
     private String itemTitle(String id){AppData.Item i=findItem(id);return i==null?"습득물":i.title;}
-    private void itemRow(LinearLayout parent,AppData.Item i,Runnable action){LinearLayout row=horizontal();row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(6),dp(8),dp(6));row.setBackground(bg(WHITE,12));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(72));lp.bottomMargin=dp(8);parent.addView(row,lp);
-        if(i.photo!=null&&!i.photo.isEmpty()){ImageView image=new ImageView(this);try{byte[] bytes=Base64.decode(i.photo,Base64.DEFAULT);image.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));}catch(Exception ignored){}image.setScaleType(ImageView.ScaleType.CENTER_CROP);row.addView(image,new LinearLayout.LayoutParams(dp(52),dp(52)));}
-        TextView label=text(i.title+"\n"+(data.place(i.hub)==null?"":data.place(i.hub).name)+" · "+time(i.at),15,INK,true);LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(0,-2,1);tlp.leftMargin=dp(12);row.addView(label,tlp);TextView arrow=text("›",22,SUB,false);row.addView(arrow);row.setOnClickListener(v->action.run());}
+    private void itemRow(LinearLayout parent,AppData.Item i,Runnable action){LinearLayout row=horizontal();row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(7),dp(14),dp(7));row.setBackground(bg(WHITE,15));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(76));lp.bottomMargin=dp(9);parent.addView(row,lp);
+        if(i.photo!=null&&!i.photo.isEmpty()){ImageView image=new ImageView(this);try{byte[] bytes=Base64.decode(i.photo,Base64.DEFAULT);image.setImageBitmap(BitmapFactory.decodeByteArray(bytes,0,bytes.length));}catch(Exception ignored){}image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setBackground(bg(BG,10));image.setClipToOutline(true);row.addView(image,new LinearLayout.LayoutParams(dp(54),dp(54)));}
+        LinearLayout labels=vertical();LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(0,-2,1);tlp.leftMargin=dp(12);row.addView(labels,tlp);
+        TextView name=text(i.title,15,INK,true);name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(name);
+        String place=data.place(i.hub)==null?"기기 저장 항목":data.place(i.hub).name;
+        TextView meta=text(place+" · "+time(i.at),12,SUB,false);meta.setSingleLine(true);meta.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,-2);mp.topMargin=dp(5);labels.addView(meta,mp);
+        TextView arrow=text("›",22,SUB,false);row.addView(arrow);row.setOnClickListener(v->action.run());}
     private void photo(LinearLayout parent,String encoded,int height){if(encoded==null||encoded.isEmpty())return;try{byte[] b=Base64.decode(encoded,Base64.DEFAULT);ImageView im=new ImageView(this);im.setImageBitmap(BitmapFactory.decodeByteArray(b,0,b.length));im.setScaleType(ImageView.ScaleType.CENTER_CROP);parent.addView(im,new LinearLayout.LayoutParams(-1,dp(height)));}catch(Exception ignored){}}
     private static String[] concat(String first,String[] rest){String[] a=new String[rest.length+1];a[0]=first;System.arraycopy(rest,0,a,1,rest.length);return a;}
     private static String time(long ms){return DateTimeFormatter.ofPattern("M월 d일 HH:mm",Locale.KOREAN).withZone(AppData.SEOUL).format(Instant.ofEpochMilli(ms));}
@@ -654,12 +766,12 @@ public final class MainActivity extends Activity {
     private LinearLayout vertical(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private LinearLayout horizontal(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);return l;}
     private LinearLayout form(){LinearLayout f=vertical();f.setPadding(dp(20),dp(8),dp(20),dp(8));return f;}
-    private GradientDrawable bg(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}
-    private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
-    private Button button(String s,int background,int foreground){Button b=new Button(this);b.setText(s);b.setTextSize(14);b.setAllCaps(false);b.setTextColor(foreground);b.setBackground(bg(background,12));b.setMinimumHeight(0);b.setMinHeight(0);return b;}
-    private void title(LinearLayout p,String s){TextView t=text(s,26,INK,true);p.addView(t,new LinearLayout.LayoutParams(-1,dp(52)));}
+    private GradientDrawable bg(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));if(color==WHITE)g.setStroke(dp(1),0xFFE2E9EA);return g;}
+    private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);t.setIncludeFontPadding(false);if(bold)t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));return t;}
+    private Button button(String s,int background,int foreground){Button b=new Button(this);b.setText(s);b.setTextSize(14);b.setAllCaps(false);b.setTextColor(foreground);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x220F7F74),bg(background,12),null));b.setMinimumHeight(0);b.setMinHeight(0);return b;}
+    private void title(LinearLayout p,String s){TextView t=text(s,25,INK,true);p.addView(t,new LinearLayout.LayoutParams(-1,dp(52)));}
     private void section(LinearLayout p,String s){TextView t=text(s,17,INK,true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(44));lp.topMargin=dp(14);p.addView(t,lp);}
-    private void note(LinearLayout p,String s){TextView t=text(s,14,SUB,false);t.setPadding(dp(4),dp(5),dp(4),dp(5));p.addView(t,new LinearLayout.LayoutParams(-1,-2));}
+    private void note(LinearLayout p,String s){TextView t=text(s,14,SUB,false);t.setLineSpacing(dp(2),1);t.setPadding(dp(4),dp(5),dp(4),dp(5));p.addView(t,new LinearLayout.LayoutParams(-1,-2));}
     private EditText input(LinearLayout p,String hint,boolean multiline){EditText e=new EditText(this);e.setTextSize(15);e.setHint(hint);e.setSingleLine(!multiline);e.setPadding(dp(12),0,dp(12),0);e.setBackground(bg(WHITE,12));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(multiline?80:52));lp.bottomMargin=dp(8);p.addView(e,lp);return e;}
     private Spinner spinner(LinearLayout p,String[] options){Spinner s=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,options);s.setAdapter(adapter);s.setBackground(bg(WHITE,12));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(52));lp.bottomMargin=dp(8);p.addView(s,lp);return s;}
     private static String symbol(String type){return type.equals("hub")?"●":type.equals("food")?"♨":"▣";}
