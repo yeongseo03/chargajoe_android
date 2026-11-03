@@ -1,0 +1,41 @@
+{
+  "source_commit": "4ea2e739522bdb434859b2720e772e4e9980e4a8",
+  "source_run": 41586992777,
+  "source_artifact": 13209175031,
+  "source_pixels": [
+    1206,
+    2622
+  ],
+  "android_pixels": [
+    1206,
+    2622
+  ],
+  "logical_viewport": [
+    402,
+    874
+  ],
+  "density": 3,
+  "crop_ios": [
+    0,
+    186,
+    1206,
+    2520
+  ],
+  "crop_android": [
+    0,
+    72,
+    1206,
+    2550
+  ],
+  "state": "Korean, light, logged out, default demos; no authenticated production writes",
+  "source_sha256": {
+    "community.png": "6504cf4c035dce5df331cfca4a36c150870e79b1a99a2a65aa759f98783d23d0",
+    "dining.png": "f08a1ed3362782f5ca5fac32c923d71c44a3d80461d73cd68e1fcf098e1c664e",
+    "home.png": "f30fffecbec20f72eec32eec9537301656e3871af6d6ec571a9f06917d72aa15",
+    "lostFound.png": "4eefeb1ad6c2a60b0729ce926ba72bd45478200183952f544e6fea4fafe4a7db",
+    "me.png": "872cdfe65ef69ad989e440dd04c2d0de37a4b201600d484aeb8c8b06833e64f9",
+    "quests.png": "604ff87ba9ce3bd7d5d1c03de77dc303fc6241f4271e715288b8c82a7e4c9bd2"
+  },
+  "android_font_scale": 1.0,
+  "map_runtime_followup": "Separate Android key authenticated; logical-dp placement, food-only obstacles, default map and quest preview verified"
+}

@@ -41,8 +41,8 @@ Supabase remains the iOS project. The earlier iOS-key HTTP 401 is resolved for
 this debug certificate; it does not certify future Play signing certificates.
 
 Native iOS reference screenshots were generated from main 4ea2e739522b in
-source Actions run 41582183681. Home and quests were compared at matched 402dp
-width with OS safe areas excluded. The oversized Android button styling was
+source Actions run 41582183681. All six logged-out tabs were compared against native iOS reference run
+41586992777 at matched 402dp width with OS safe areas excluded. The oversized Android button styling was
 removed; home header/sheet, category icons, quest cards, dining filters/menu
 prices, lost-found actions, community authentication and grouped profile rows
 were revised. See ../design-qa.md for comparison scope and evidence.
@@ -50,3 +50,10 @@ were revised. See ../design-qa.md for comparison scope and evidence.
 A manual Android-repository workflow (ios-reference.yml) captures all six native
 iOS tabs from the implemented SHA. It changes only debug launch selection in a
 temporary runner checkout, never upstream views, backend data or the iOS repo.
+
+Final follow-up checks: ten model tests, lintDebug, assembleDebug and bundleRelease
+passed. Six-tab runtime navigation, quest acceptance/result submission,
+authentication boundaries, map filters and quest map-preview flow passed. The
+post-fix crash buffer was empty. Native comparisons and focused evidence are
+committed under sync/screenshots/2026-11-03/. Account operations are retained
+under the community profile so Me follows the iOS two-section layout.

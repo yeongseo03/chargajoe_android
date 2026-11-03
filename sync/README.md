@@ -48,3 +48,9 @@ claim that Android has already implemented a new iOS feature.
 The workflow makes no production database changes. Using the same Supabase
 project makes new sign-ins/data shared; it does not migrate accounts from the
 previous Android/web Supabase project.
+
+For native visual references, dispatch Native iOS visual reference in the Android
+repository. It checks out the SHA in applied.json and captures all six logged-out
+iOS tabs on a macOS simulator. Product views and the iOS repository are unchanged;
+only temporary debug tab-selection arguments are added. Download the artifact,
+compare it with matched Android renders, and record evidence in design-qa.md.

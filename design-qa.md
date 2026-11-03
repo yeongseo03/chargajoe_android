@@ -46,6 +46,54 @@ Primary flows: all six tabs, session quest acceptance and result submission,
 dining list, lost-found and community authentication boundaries, system back.
 No real production login, account deletion, moderator action or GPS field test.
 
-Pending: capture and compare the remaining four native iOS tab references with
-workflow ios-reference.yml, and refresh evidence after final logo/name fix.
-final result: blocked
+Second reference pass: Android-repository workflow run 41586992777 succeeded,
+producing all six native iOS tabs in artifact 13209175031 from the same main SHA.
+The only temporary source instrumentation selects the initial tab in DEBUG;
+product view source and the upstream repository were unchanged.
+
+Additional P1/P2 findings from this pass:
+- Lost-found and profile used inline titles instead of the native large title.
+- Lost-found report labels had unnecessary forced line breaks.
+- Community fields were 50dp capsules instead of 34dp bordered fields, and its
+  disabled login action had an extra opacity treatment absent from the source.
+- Dining compared restaurant names lexicographically (301 before 75-1), lacked
+  the source's 12dp menu-row rhythm, and used the wrong closed-status wording.
+- The profile exposed extra account/legal groups instead of the source's two
+  sections. Account operations were retained under the community profile.
+
+These were corrected. Standard icon intrinsic sizes were also made explicit,
+and restaurant labels now apply the source's common-unit-prefix rule. Final
+post-fix visual evidence and focused regions are stored in
+sync/screenshots/2026-11-03/ after the last emulator capture.
+Map placement follow-up: the runtime adapter now converts physical pixels to
+logical dp before applying the shared layout algorithm, avoids restaurant
+footprints only, and uses the same full-map viewport/food anchor as iOS. The
+previous adapter included unrelated stops/centers and mixed pixel/point units.
+Final map rendering and detail-to-map preview passed after the correction;
+post-fix crash buffer contained no fatal exceptions or native fatal signals.
+
+Final evidence (all combined source + implementation inputs reviewed):
+- sync/screenshots/2026-11-03/compare-home.png
+- sync/screenshots/2026-11-03/compare-quests.png
+- sync/screenshots/2026-11-03/compare-dining.png
+- sync/screenshots/2026-11-03/compare-lostFound.png
+- sync/screenshots/2026-11-03/compare-community.png
+- sync/screenshots/2026-11-03/compare-me.png
+Focused card typography/assets and header controls:
+focus-quests.png and focus-home.png in the same directory. Earlier P1/P2
+comparisons are retained as before-home.png and iteration-2-*.png.
+The density/crop parameters and source SHA256s are in evidence.json; Android
+font scale was verified as 1.0. All six final captures use 1206 × 2622px.
+
+Accepted native-platform differences / P3 follow-up:
+Apple system fonts/SF symbols are represented by Android system fonts/licensed
+Lucide counterparts, so glyph contours, font metrics, wrapping and shadows vary.
+The source public content, palette, control hierarchy and native behaviors are
+preserved. The Android OS system bars reserve different space; live bus positions
+and vendor map labels also differ by platform/capture time. This pass does not
+certify literal pixel identity or authenticated/editor/moderator states. Those
+remain outside the six logged-out visual targets reviewed here.
+
+No actionable P0/P1/P2 remains in this reviewed scope. All original high-impact
+findings have post-fix visual evidence and runtime checks.
+final result: passed

@@ -13,9 +13,9 @@ import org.json.*;
 final class DiningScreen {
     final MainActivity a;final LinearLayout view,controls,list;LocalDate date=LocalDate.now(AppData.SEOUL);
     int meal=1,price;boolean onlyOpen,onlyFavorites;String query="";
-    final Set<String> favorites;final EditText search;
+    final Set<String> favorites;final EditText search;final android.icu.text.RuleBasedCollator names=(android.icu.text.RuleBasedCollator)android.icu.text.Collator.getInstance(Locale.KOREAN);
     DiningScreen(MainActivity a){
-        this.a=a;favorites=new HashSet<>(Arrays.asList(a.getPreferences(0).getString("cj_favorite_restaurants","").split("\\|")));
+        this.a=a;names.setNumericCollation(true);favorites=new HashSet<>(Arrays.asList(a.getPreferences(0).getString("cj_favorite_restaurants","").split("\\|")));
         view=a.column();view.setBackgroundColor(UiActivity.WHITE);Button today=a.button("오늘",0,0xFFC4500F,()->{date=LocalDate.now(AppData.SEOUL);render();});today.setPadding(0,0,0,0);
         a.toolbar(view,"식당",a.iconButton(R.drawable.ic_chevron_left,"지도",UiActivity.TEAL,()->a.showTab("home")),today);
         controls=a.column();controls.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(14));view.addView(controls);
@@ -52,15 +52,15 @@ final class DiningScreen {
             StringBuilder haystack=new StringBuilder(p.name);for(JSONObject m:dishes)haystack.append(m.optString("name")).append(m.optString("unit"));
             if(!haystack.toString().toLowerCase(Locale.ROOT).contains(query.trim().toLowerCase(Locale.ROOT)))continue;rows.add(p);
         }
-        rows.sort((x,y)->{boolean a=menus(x).isEmpty(),b=menus(y).isEmpty();return a==b?x.name.compareTo(y.name):a?1:-1;});
+        rows.sort((x,y)->{boolean a=menus(x).isEmpty(),b=menus(y).isEmpty();return a==b?names.compare(x.name,y.name):a?1:-1;});
         LinearLayout count=a.row();count.addView(a.text("서울대 관악캠퍼스",12,UiActivity.SUB,false),new LinearLayout.LayoutParams(0,-2,1));count.addView(a.text("식당 "+rows.size()+"곳",12,UiActivity.INK,true));list.addView(count);
         for(AppData.Place p:rows){LinearLayout c=a.card(list);c.setPadding(a.dp(16),a.dp(16),a.dp(16),a.dp(16));c.setBackground(a.shape(UiActivity.WHITE,18));LinearLayout header=a.row();header.setGravity(Gravity.TOP);LinearLayout names=a.column();names.addView(a.text(p.name,20,UiActivity.INK,true));a.gap(names,7);
-            LinearLayout meta=a.row();if(date.equals(LocalDate.now(AppData.SEOUL))){TextView badge=a.text(isOpen(p)?"운영 중":"운영시간 확인",12,isOpen(p)?UiActivity.TEAL:UiActivity.SUB,false);badge.setPadding(a.dp(8),a.dp(2),a.dp(8),a.dp(2));badge.setBackground(a.shape(isOpen(p)?0x1F0F7F74:0x1F6B767D,8));meta.addView(badge);}
+            LinearLayout meta=a.row();if(date.equals(LocalDate.now(AppData.SEOUL))){String hours=a.dining.hours(p,date,null,null);String status=isOpen(p)?"운영 중":hours.contains("휴무")||hours.contains("휴관")?"휴무":hours.matches(".*\\d{2}:\\d{2}.*")?"운영 종료":"업데이트 필요";TextView badge=a.text(status,12,isOpen(p)?UiActivity.TEAL:UiActivity.SUB,false);badge.setPadding(a.dp(8),a.dp(2),a.dp(8),a.dp(2));badge.setBackground(a.shape(isOpen(p)?0x1F0F7F74:0x1F6B767D,8));meta.addView(badge);}
             TextView building=a.text(p.building,12,UiActivity.SUB,false);building.setPadding(a.dp(6),0,0,0);meta.addView(building);names.addView(meta);header.addView(names,new LinearLayout.LayoutParams(0,-2,1));
             Button favorite=a.iconButton(R.drawable.ic_star,p.name+(favorites.contains(p.id)?" 즐겨찾기 해제":" 즐겨찾기 추가"),0xFFC4500F,()->toggle(p));if(favorites.contains(p.id))favorite.setBackground(a.shape(0x40FDD3B8,12));favorite.setSelected(favorites.contains(p.id));header.addView(favorite,new LinearLayout.LayoutParams(a.dp(44),a.dp(44)));
             header.addView(a.iconButton(R.drawable.ic_map,p.name+" 지도에서 보기",UiActivity.TEAL,()->{a.showTab("home");a.home.showFood(p);}),new LinearLayout.LayoutParams(a.dp(44),a.dp(44)));c.addView(header);a.gap(c,12);
             TextView hours=a.text(a.dining.hours(p,date,null,null).replace('-', '–'),12,UiActivity.SUB,false);a.leadingIcon(hours,R.drawable.ic_clock,13,UiActivity.SUB);c.addView(hours);a.gap(c,12);a.divider(c,0xB3F26B1D);a.gap(c,12);
-            List<JSONObject> dishes=menus(p);String unit=null;for(JSONObject m:dishes){String current=m.optString("unit");if(!current.equals(unit)){if(unit!=null)a.gap(c,8);c.addView(a.text(AppData.stall(current)+(AppData.isFoodCourt(current)?" · 상시 메뉴":""),12,UiActivity.SUB,true));a.gap(c,4);unit=current;}menu(c,m);}if(dishes.isEmpty()){a.gap(c,12);c.addView(a.text("이 날짜에 등록된 "+new String[]{"아침","점심","저녁"}[meal]+" 메뉴가 없어요",15,UiActivity.SUB,false));a.gap(c,12);}
+            List<JSONObject> dishes=menus(p);String unit=null;for(JSONObject m:dishes){String current=m.optString("unit");if(!current.equals(unit)){if(unit!=null)a.gap(c,20);c.addView(a.text(AppData.stall(current)+(AppData.isFoodCourt(current)?" · 상시 메뉴":""),12,UiActivity.SUB,true));a.gap(c,12);unit=current;}else a.gap(c,12);menu(c,m);}if(dishes.isEmpty()){a.gap(c,12);c.addView(a.text("이 날짜에 등록된 "+new String[]{"아침","점심","저녁"}[meal]+" 메뉴가 없어요",15,UiActivity.SUB,false));a.gap(c,12);}
             c.setOnClickListener(v->detail(p));
         }if(rows.isEmpty())a.note(list,"조건에 맞는 식당이 없어요. 검색어나 필터를 바꿔보세요.");
     }

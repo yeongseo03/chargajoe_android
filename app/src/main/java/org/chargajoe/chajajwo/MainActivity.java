@@ -19,6 +19,7 @@ public final class MainActivity extends UiActivity {
     LostFoundScreen lostFound;
     CommunityScreen community;
     private FrameLayout content;
+    private AlertDialog accountDialog;
     private final Map<String,View> pages=new HashMap<>();
     private final Map<String,Button> tabs=new LinkedHashMap<>();
     String tab="home";
@@ -66,7 +67,7 @@ public final class MainActivity extends UiActivity {
         if(next.equals("community"))community.refresh(false);
     }
     DiningScreen restaurants(){if(restaurants==null){restaurants=new DiningScreen(this);content.addView(restaurants.view,new FrameLayout.LayoutParams(-1,-1));restaurants.view.setVisibility(tab.equals("dining")?View.VISIBLE:View.GONE);pages.put("dining",restaurants.view);}return restaurants;}
-    void accountChanged(){lostFound.clearPrivate();community.clearPrivate();lostFound.refresh(true);if(tab.equals("community"))community.refresh(true);if(tab.equals("me"))drawMe();}
+    void accountChanged(){if(accountDialog!=null)accountDialog.dismiss();lostFound.clearPrivate();community.clearPrivate();lostFound.refresh(true);if(tab.equals("community"))community.refresh(true);if(tab.equals("me"))drawMe();}
     void auth(Runnable done){auth(false,done);}
     void auth(boolean signup,Runnable done){
         LinearLayout c=page();note(c,"분실물·사랑방은 iOS와 같은 계정으로 이용할 수 있어요.");
@@ -89,25 +90,28 @@ public final class MainActivity extends UiActivity {
     void requireAccount(Runnable done){if(service.signedIn())done.run();else auth(done);}
     void drawMe(){
         View previous=pages.remove("me");if(previous!=null)content.removeView(previous);
-        LinearLayout c=page();c.setPadding(dp(16),0,dp(16),dp(24));toolbar(c,"내 정보",null,iconButton(R.drawable.ic_inbox,"내 퀘스트",TEAL,()->quests.myQuests()));
-        gap(c,24);note(c,"찾아줘");LinearLayout links=column();links.setBackground(shape(WHITE,12));
-        TextView caption=text("서울대 캠퍼스 지도 · 식단 · 분실물 · 사랑방",15,INK,false);caption.setPadding(dp(16),dp(14),dp(16),dp(14));links.addView(caption);divider(links,LINE);
-        groupRow(links,"내 분실물 신고와 의뢰 관리",R.drawable.ic_package,()->showTab("lostFound"));divider(links,LINE);groupRow(links,"사랑방 커뮤니티",R.drawable.ic_messages_square,()->showTab("community"));c.addView(links);
-        gap(c,24);note(c,"계정");LinearLayout account=column();account.setBackground(shape(WHITE,12));c.addView(account);
+        LinearLayout c=page();c.setPadding(dp(20),0,dp(20),dp(24));largeHeader(c,"내 정보",iconButton(R.drawable.ic_zap,"내 퀘스트",TEAL,()->quests.myQuests()));gap(c,24);
+        TextView label=text("찾아줘",12,SUB,false);label.setPadding(dp(20),0,0,dp(6));c.addView(label);LinearLayout links=column();links.setBackground(shape(WHITE,10));
+        listRow(links,"서울대 캠퍼스 지도 · 식단 · 분실물\n· 사랑방",R.drawable.ic_map,INK,null);divider(links,LINE);listRow(links,"내 분실물 신고와 의뢰 관리",R.drawable.ic_package,TEAL,()->showTab("lostFound"));divider(links,LINE);listRow(links,"사랑방 커뮤니티",R.drawable.ic_messages_square,TEAL,()->showTab("community"));c.addView(links);
+        gap(c,32);TextView guide=text("안내",12,SUB,false);guide.setPadding(dp(20),0,0,dp(6));c.addView(guide);LinearLayout info=column();info.setBackground(shape(WHITE,10));TextView note=text("분실물·커뮤니티 글은 Supabase 계정으로 등록합니다. 식단과 지도는 로그인하지 않아도 이용할 수 있어요.",13,SUB,false);note.setPadding(dp(20),dp(6),dp(20),dp(6));info.addView(note);c.addView(info);
+        View view=scroll(c);content.addView(view,new FrameLayout.LayoutParams(-1,-1));pages.put("me",view);
+    }
+    void accountSettings(){
+        if(accountDialog!=null)accountDialog.dismiss();
+        LinearLayout c=page();
         if(service.signedIn()){
-            note(account,service.email());JSONObject profile=service.profile();if(profile!=null)note(account,"닉네임 · "+profile.optString("nickname"));
-            groupRow(account,"닉네임 변경",R.drawable.ic_circle_user_round,()->{
+            note(c,service.email());JSONObject profile=service.profile();if(profile!=null)note(c,"닉네임 · "+profile.optString("nickname"));
+            groupRow(c,"닉네임 변경",R.drawable.ic_circle_user_round,()->{
                 LinearLayout form=page();EditText name=input(form,"닉네임 (2~20자, 한글·영문·숫자·_)",false);AlertDialog d=dialog("닉네임 변경",form);
                 action(form,"저장",()->{String n=name.getText().toString().trim();if(!n.matches("[가-힣A-Za-z0-9_]{2,20}")){toast("닉네임 형식을 확인해주세요");return;}
-                    async(()->{service.rpc("community_set_nickname",CampusData.params("p_nickname",n));service.prepare();return true;},ok->{d.dismiss();drawMe();});});d.show();
+                    async(()->{service.rpc("community_set_nickname",CampusData.params("p_nickname",n));service.prepare();return true;},ok->{d.dismiss();accountSettings();});});d.show();
             });
-            groupRow(account,"차단한 회원 · 정보 기여",R.drawable.ic_clipboard_check,()->community.profile());
-            groupRow(account,"로그아웃",0,()->async(()->{service.signOut();return true;},ok->accountChanged()));
-            groupRow(account,"사랑방 계정 삭제",0,()->confirm("계정을 영구 삭제할까요?","iOS와 공유하는 로그인 계정과 연결된 서버 데이터에 적용됩니다.",()->async(()->{service.deleteAccount();return true;},ok->{accountChanged();toast("계정을 삭제했어요");})));
-        }else groupRow(account,"로그인 / 회원가입",R.drawable.ic_circle_user_round,()->auth(()->drawMe()));
-        gap(c,24);note(c,"안내");note(c,"식단과 지도는 로그인하지 않아도 이용할 수 있어요.");
-        LinearLayout legal=column();legal.setBackground(shape(WHITE,12));groupRow(legal,"개인정보처리방침",0,()->open(BuildConfig.PRIVACY_URL));divider(legal,LINE);groupRow(legal,"이용약관",0,()->open(BuildConfig.TERMS_URL));c.addView(legal);
-        View view=scroll(c);content.addView(view,new FrameLayout.LayoutParams(-1,-1));pages.put("me",view);
+            groupRow(c,"차단한 회원 · 정보 기여",R.drawable.ic_clipboard_check,()->community.profile());
+            groupRow(c,"로그아웃",0,()->async(()->{service.signOut();return true;},ok->accountChanged()));
+            groupRow(c,"사랑방 계정 삭제",0,()->confirm("계정을 영구 삭제할까요?","iOS와 공유하는 로그인 계정과 연결된 서버 데이터에 적용됩니다.",()->async(()->{service.deleteAccount();return true;},ok->{accountChanged();toast("계정을 삭제했어요");})));
+        }else groupRow(c,"로그인 / 회원가입",R.drawable.ic_circle_user_round,()->auth(()->accountSettings()));
+
+        gap(c,20);groupRow(c,"개인정보처리방침",0,()->open(BuildConfig.PRIVACY_URL));groupRow(c,"이용약관",0,()->open(BuildConfig.TERMS_URL));accountDialog=dialog("닉네임·계정 관리",c);accountDialog.show();
     }
     void refreshDining(){
         if(System.currentTimeMillis()-fetchedDining<600000)return;

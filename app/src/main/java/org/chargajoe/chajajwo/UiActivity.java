@@ -66,7 +66,7 @@ abstract class UiActivity extends Activity {
             b.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));b.setSelected(i==selected);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(44));lp.rightMargin=dp(8);r.addView(b,lp);}p.addView(sc);
     }
     android.graphics.drawable.Drawable icon(int res,int size,int color){Drawable d=getDrawable(res).mutate();d.setTint(color);d.setBounds(0,0,dp(size),dp(size));return d;}
-    ImageView image(int res,int size,int color){ImageView v=new ImageView(this);v.setImageDrawable(icon(res,size,color));v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);return v;}
+    ImageView image(int res,int size,int color){ImageView v=new ImageView(this);LayerDrawable sized=new LayerDrawable(new Drawable[]{icon(res,size,color)});sized.setLayerSize(0,dp(size),dp(size));sized.setLayerGravity(0,Gravity.CENTER);v.setImageDrawable(sized);v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);return v;}
     Button iconButton(int res,String label,int color,Runnable run){Button b=button("",0,color,run);b.setContentDescription(label);b.setPadding(dp(10),dp(10),dp(10),dp(10));b.setCompoundDrawables(icon(res,24,color),null,null,null);return b;}
     void leadingIcon(TextView t,int res,int size,int color){t.setCompoundDrawables(icon(res,size,color),null,null,null);t.setCompoundDrawablePadding(dp(8));}
     void gap(LinearLayout p,int height){p.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
@@ -76,6 +76,10 @@ abstract class UiActivity extends Activity {
         if(left!=null)bar.addView(left,new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.LEFT|Gravity.CENTER_VERTICAL));
         if(right!=null)bar.addView(right,new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.RIGHT|Gravity.CENTER_VERTICAL));
         parent.addView(bar,new LinearLayout.LayoutParams(-1,dp(44)));
+    }
+    void largeHeader(LinearLayout parent,String title,Button right){toolbar(parent,"",null,right);parent.addView(text(title,32,INK,true));}
+    void listRow(LinearLayout parent,String label,int res,int foreground,Runnable run){
+        LinearLayout row=row();row.setPadding(dp(16),dp(8),dp(16),dp(8));ImageView icon=image(res,24,0xFF007AFF);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(24),dp(24));ip.rightMargin=dp(16);row.addView(icon,ip);row.addView(text(label,17,foreground,false),new LinearLayout.LayoutParams(0,-2,1));row.setMinimumHeight(dp(44));if(run!=null){row.setOnClickListener(v->run.run());row.setContentDescription(label);row.setFocusable(true);}parent.addView(row);
     }
     EditText searchField(LinearLayout p,String hint,int color){
         EditText e=new EditText(this);e.setSingleLine(true);e.setTextSize(17);e.setTextColor(INK);e.setHintTextColor(0xFF898B90);e.setHint(hint);e.setIncludeFontPadding(false);

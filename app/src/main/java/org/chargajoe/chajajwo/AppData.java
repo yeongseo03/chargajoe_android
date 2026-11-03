@@ -186,7 +186,7 @@ final class AppData {
             while(m.find()){anyRange=true;int start=Integer.parseInt(m.group(1));if(meal!=null && ((meal.equals("BREAKFAST")&&start>=10)||(meal.equals("LUNCH")&&(start<10||start>=16))||(meal.equals("DINNER")&&start<16)))continue;
                 ranges.add(String.format(java.util.Locale.KOREAN,"%02d:%s–%02d:%s",start,m.group(2),Integer.parseInt(m.group(3)),m.group(4)));}
         }
-        if(!ranges.isEmpty())return String.join(" · ",ranges);
+        if(!ranges.isEmpty())return String.join(meal==null?" ":" · ",ranges);
         if(meal!=null && anyRange)return "운영 없음";
         return closed?"휴무":"업데이트 필요";
     }

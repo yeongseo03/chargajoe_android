@@ -179,16 +179,19 @@ final class HomeMap implements LocationListener,SensorEventListener {
     }
     void layoutMarkers(){
         if(map==null||view.getWidth()==0)return;List<MapMarkerLayout.Marker> quests=new ArrayList<>();List<MapMarkerLayout.Rect> obstacles=new ArrayList<>();
+        float density=a.getResources().getDisplayMetrics().density;
         for(Map.Entry<String,Label> entry:markers.entrySet()){
             String id=entry.getKey();Point p=map.toScreenPoint(entry.getValue().getPosition());if(p==null)continue;float[] size=markerSizes.get(id);
-            MapMarkerLayout.Rect r=new MapMarkerLayout.Rect(p.x-size[0]/2,p.y-size[1]*size[2],size[0],size[1]);
-            if(id.startsWith("quest:"))quests.add(new MapMarkerLayout.Marker(id,r,id.equals(selectedId)?1:0));else obstacles.add(r);
+            MapMarkerLayout.Rect r=new MapMarkerLayout.Rect((p.x-size[0]/2)/density,(p.y-size[1]*size[2])/density,size[0]/density,size[1]/density);
+            if(id.startsWith("quest:"))quests.add(new MapMarkerLayout.Marker(id,r,id.equals(selectedId)?1:0));
+            // iOS avoids restaurant footprints only, with the midpoint of the plain 32pt pin.
+            else if(id.startsWith("food:"))obstacles.add(new MapMarkerLayout.Rect(r.x,p.y/density-16,r.w,r.h));
         }
-        Map<String,double[]> offsets=MapMarkerLayout.place(quests,obstacles,new MapMarkerLayout.Rect(0,top.getHeight(),view.getWidth(),Math.max(1,view.getHeight()-top.getHeight()-sheet.getHeight())),a.dp(8));
+        Map<String,double[]> offsets=MapMarkerLayout.place(quests,obstacles,new MapMarkerLayout.Rect(0,0,view.getWidth()/density,view.getHeight()/density),8);
         connectors.clear();
         for(Map.Entry<String,double[]> entry:offsets.entrySet()){
-            Label label=markers.get(entry.getKey());double[] off=entry.getValue();label.changePixelOffset((float)off[0],(float)off[1]);
-            if(Math.hypot(off[0],off[1])>1){Point p=map.toScreenPoint(label.getPosition());connectors.add(new float[]{p.x,p.y,(float)(p.x+off[0]),(float)(p.y+off[1])});}
+            Label label=markers.get(entry.getKey());double[] off=entry.getValue();float dx=(float)(off[0]*density),dy=(float)(off[1]*density);label.changePixelOffset(dx,dy);
+            if(Math.hypot(off[0],off[1])>1){Point p=map.toScreenPoint(label.getPosition());connectors.add(new float[]{p.x,p.y,p.x+dx,p.y+dy});}
         }lines.invalidate();
     }
     void select(String id){
