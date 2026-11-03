@@ -22,13 +22,31 @@ Baseline: myunlee133-beep/charg_a_joe_app main 4ea2e739522bdb434859b2720e772e4e9
 
 ## Remaining verification
 
-- Kakao map authentication returned 401; user is registering the Android package/debug certificate
+- Release/Play signing certificates still need registration in the Android-specific Kakao app
 - No authenticated production writes, account deletion or moderator operations were executed
 - Physical GPS/compass and real bus movement not field-tested
 - 16KB device runtime not exercised; static arm64 alignment passed
 - Native Android and SwiftUI UI use platform rendering; pixel identity is not certified
 - Release signing/Play publishing remain separate
 
-## Map connection follow-up
+## Android map and UI follow-up
 
-Fresh authentication returned HTTP 401 with AccessDeniedError: android keyhash mismatched. The current debug certificate hash is LmzQvCVOO95bh3xBPCPA591gNIA= for package org.chargajoe.chajajwo, using the iOS Kakao native app key ending ef5f. Register that hash under this same Kakao app. The Android fallback now provides a retry action that recreates the map view and ignores obsolete lifecycle callbacks. Registration is an external console setting and remains pending until a successful authentication/rendering check.
+The user chose a separate Android Kakao app. Its native key is configured in the
+ignored local kakao.properties and encrypted GitHub Actions repository Secret,
+never as an iOS-synchronized default. A fresh SDK authentication request returned
+HTTP 200 for org.chargajoe.chajajwo and debug certificate hash
+LmzQvCVOO95bh3xBPCPA591gNIA=. The actual emulator renders map tiles, original iOS
+restaurant/stop assets, clustered quest markers, filters and map controls.
+Supabase remains the iOS project. The earlier iOS-key HTTP 401 is resolved for
+this debug certificate; it does not certify future Play signing certificates.
+
+Native iOS reference screenshots were generated from main 4ea2e739522b in
+source Actions run 41582183681. Home and quests were compared at matched 402dp
+width with OS safe areas excluded. The oversized Android button styling was
+removed; home header/sheet, category icons, quest cards, dining filters/menu
+prices, lost-found actions, community authentication and grouped profile rows
+were revised. See ../design-qa.md for comparison scope and evidence.
+
+A manual Android-repository workflow (ios-reference.yml) captures all six native
+iOS tabs from the implemented SHA. It changes only debug launch selection in a
+temporary runner checkout, never upstream views, backend data or the iOS repo.

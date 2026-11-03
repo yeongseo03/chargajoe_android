@@ -22,6 +22,11 @@ def main():
     assert contract["source_commit"] == lock["commit"]
     assert contract["supabase_url"] == info["COMMUNITY_SUPABASE_URL"]
     assert contract["supabase_publishable_key"] == info["COMMUNITY_SUPABASE_PUBLISHABLE_KEY"]
+    defaults = dict(line.split("=", 1) for line in (ROOT / "ios-defaults.properties").read_text(encoding="utf-8").splitlines() if "=" in line and not line.startswith("#"))
+    assert defaults["SUPABASE_URL"] == contract["supabase_url"]
+    assert defaults["SUPABASE_PUBLISHABLE_KEY"] == contract["supabase_publishable_key"]
+    assert defaults["MEALS_ENDPOINT"] == contract["meals_endpoint"]
+    assert "KAKAO_NATIVE_KEY" not in defaults, "Android Kakao configuration must remain separate from iOS synchronization"
     for original, target in [("Resources/meals.json", "meals.json"), ("Resources/campus_buildings.json", "campus_buildings.json"), ("Core/Resources/circular_route.json", "circular_route.json")]:
         assert (app / original).read_bytes() == (assets / target).read_bytes(), target
     required = set()

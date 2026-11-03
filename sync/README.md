@@ -18,6 +18,12 @@ revision implemented in native Android. The two must agree before publication.
 4. Port all applicable UI, business-rule, API, accessibility, and test changes into
    Java. Share iOS's Supabase URL/publishable key and RPCs; preserve session-only
    demos. Reconcile changed resources and remove obsolete references.
+   Android uses a separate Kakao app by explicit user request. Preserve the
+   KAKAO_ANDROID_NATIVE_KEY repository Secret and ignored kakao.properties;
+   never restore iOS's key as an Android default. Supabase stays shared with iOS.
+   Compare actual native iOS screenshots with rendered Android screens for UI
+   changes. Match the same state and normalize device density/safe areas. RPC
+   name coverage and copied Swift files alone do not certify visual parity.
 5. Update sync/applied.json to the imported revision after implementing the port.
    Run python tools/check_parity.py and Gradle testDebugUnitTest assembleDebug
    lintDebug bundleRelease. Revert the applied marker if checks fail. Smoke-test

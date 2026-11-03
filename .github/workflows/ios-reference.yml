@@ -1,0 +1,56 @@
+name: Native iOS visual reference
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read implemented iOS revision
+        id: source
+        run: echo "sha=$(python3 -c 'import json; print(json.load(open("sync/applied.json"))["ios_commit"])')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: myunlee133-beep/charg_a_joe_app
+          ref: ${{ steps.source.outputs.sha }}
+          path: ios-reference
+          persist-credentials: false
+      - name: Add debug-only tab selection in the temporary reference checkout
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("ios-reference/ios/Chajajwo/ChajajwoApp.swift")
+          text = p.read_text()
+          anchor = 'if ProcessInfo.processInfo.arguments.contains("-preview-quests") { store.tab = .quests }'
+          assert text.count(anchor) == 1, "Upstream preview entry changed; review before capturing"
+          extra = "\n".join('            if ProcessInfo.processInfo.arguments.contains("-preview-tab-' + tab + '") { store.tab = .' + tab + ' }' for tab in ["home", "quests", "dining", "lostFound", "community", "me"])
+          p.write_text(text.replace(anchor, anchor + "\n" + extra))
+          PY
+      - name: Build unmodified product views
+        working-directory: ios-reference
+        run: xcodebuild -project ios/Chajajwo.xcodeproj -scheme Chajajwo -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ReferenceBuild" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/reference-build.log" 2>&1 || { tail -80 "$RUNNER_TEMP/reference-build.log"; exit 1; }
+      - name: Capture all six logged-out tabs
+        run: |
+          DEVICE_ID=$(xcrun simctl list devices available --json | python3 -c 'import sys,json; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$DEVICE_ID"
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl install "$DEVICE_ID" "$RUNNER_TEMP/ReferenceBuild/Build/Products/Debug-iphonesimulator/Chajajwo.app"
+          xcrun simctl privacy "$DEVICE_ID" grant location org.chargajoe.chajajwo
+          xcrun simctl status_bar "$DEVICE_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
+          mkdir -p "$RUNNER_TEMP/ios-reference"
+          for TAB in home quests dining lostFound community me; do
+            xcrun simctl launch "$DEVICE_ID" org.chargajoe.chajajwo "-preview-tab-$TAB"
+            sleep 12
+            xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/ios-reference/$TAB.png"
+            xcrun simctl terminate "$DEVICE_ID" org.chargajoe.chajajwo
+          done
+          cp sync/applied.json "$RUNNER_TEMP/ios-reference/source-revision.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iOS-native-reference
+          path: ${{ runner.temp }}/ios-reference/*
+          retention-days: 30
+

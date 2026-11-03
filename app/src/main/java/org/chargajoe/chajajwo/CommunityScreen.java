@@ -3,32 +3,35 @@ package org.chargajoe.chajajwo;
 import android.app.*;
 import android.os.*;
 import android.widget.*;
+import android.view.*;
 import java.time.*;
 import java.util.*;
 import org.json.*;
 
 final class CommunityScreen {
-    final MainActivity a;final LinearLayout view,controls,list;final Handler handler=new Handler(Looper.getMainLooper());
+    final MainActivity a;final LinearLayout view,controls,list,header;final Handler handler=new Handler(Looper.getMainLooper());
+    boolean signup;
     final String[] boards={"all","free","question","goodwill"},boardNames={"전체","자유 이야기","질문·답변","선의"};
     final String[] tagNames={"전체 태그","시험·수업","대학원·연구","취업·인턴","학교생활","기타"};
     JSONArray posts=new JSONArray();String query="",error="";int board,tag,epoch;boolean savedOnly,loading,hasMore=true;long loaded;
     CommunityScreen(MainActivity a){
-        this.a=a;view=a.column();LinearLayout header=a.page();a.title(header,"사랑방");
-        EditText search=a.input(header,"글 제목 또는 내용 검색",false);
+        this.a=a;view=a.column();view.setBackgroundColor(0xFFF6F8F7);LinearLayout title=a.column();title.setPadding(a.dp(24),a.dp(10),a.dp(24),a.dp(10));title.addView(a.text("사랑방",32,UiActivity.INK,true));view.addView(title);header=a.page();header.setBackgroundColor(0xFFF6F8F7);
+        EditText search=a.searchField(header,"글 제목 또는 내용 검색",UiActivity.WHITE);a.gap(header,10);
         search.addTextChangedListener(QuestScreen.watch(()->{query=search.getText().toString();handler.removeCallbacksAndMessages(null);handler.postDelayed(()->reload(),350);}));
         controls=a.column();header.addView(controls);view.addView(header);list=a.page();view.addView(a.scroll(list),new LinearLayout.LayoutParams(-1,0,1));render();
     }
     void clearPrivate(){epoch++;loading=false;posts=new JSONArray();loaded=0;error="";render();}
     void reload(){epoch++;loading=false;loaded=0;posts=new JSONArray();hasMore=true;render();refresh(true);}
     void render(){
-        controls.removeAllViews();
+        controls.removeAllViews();header.setVisibility(a.service.signedIn()?View.VISIBLE:View.GONE);
         a.chips(controls,boardNames,board,i->{board=i;reload();});
         a.chips(controls,tagNames,tag,i->{tag=i;reload();});
         LinearLayout actions=a.row();CheckBox saved=new CheckBox(a);saved.setText("스크랩만");saved.setChecked(savedOnly);saved.setOnCheckedChangeListener((b,c)->{savedOnly=c;reload();});actions.addView(saved);
         actions.addView(a.button("+ 글쓰기",()->a.requireAccount(this::editor)),new LinearLayout.LayoutParams(0,a.dp(44),1));
         actions.addView(a.button("내 정보",()->a.requireAccount(this::profile)),new LinearLayout.LayoutParams(0,a.dp(44),1));controls.addView(actions);
         list.removeAllViews();
-        if(!a.service.signedIn()){a.note(list,"로그인하고 서울대 캠퍼스의 이야기를 나눠보세요.");a.action(list,"로그인 / 회원가입",()->a.auth(()->refresh(true)));return;}
+        if(!a.service.signedIn()){renderAuth();return;}
+        list.setPadding(a.dp(16),a.dp(12),a.dp(16),a.dp(24));
         if(a.service.profile()!=null&&a.service.profile().optString("role").equals("moderator"))a.action(list,"운영진 관리",this::moderator);
         if(!error.isEmpty())a.note(list,error);
         for(int i=0;i<posts.length();i++){
@@ -42,6 +45,14 @@ final class CommunityScreen {
         if(loading)a.note(list,"불러오는 중…");
         if(hasMore&&posts.length()>0)a.action(list,"더 불러오기",()->fetch(false)).setEnabled(!loading);
         a.action(list,"새로고침",this::reload).setEnabled(!loading);
+    }
+    void renderAuth(){
+        list.setBackgroundColor(0xFFF6F8F7);list.setPadding(a.dp(24),a.dp(24),a.dp(24),a.dp(24));list.addView(a.image(R.drawable.ic_messages_square,34,UiActivity.TEAL),new LinearLayout.LayoutParams(a.dp(40),a.dp(40)));a.gap(list,18);
+        list.addView(a.text("서울대 구성원의 이야기가 모이는 곳",22,UiActivity.INK,true));a.gap(list,18);TextView intro=a.text("글·댓글 작성과 익명 게시를 위해 계정이 필요해요. 학교 인증은 추후 도입할 예정입니다.",15,0xFF667774,false);intro.setLineSpacing(a.dp(3),1);list.addView(intro);a.gap(list,10);
+        EditText email=a.input(list,"이메일",false);email.setInputType(33);EditText password=a.input(list,"비밀번호 (6자 이상)",false);password.setInputType(129);TextView message=a.text("",13,0xFF1B302E,false);list.addView(message);
+        Button send=a.action(list,signup?"회원가입":"로그인",()->{});send.setEnabled(false);send.setAlpha(.45f);android.text.TextWatcher validate=QuestScreen.watch(()->{boolean valid=email.getText().toString().contains("@")&&password.getText().length()>=6;send.setEnabled(valid);send.setAlpha(valid?1:.45f);});email.addTextChangedListener(validate);password.addTextChangedListener(validate);
+        send.setOnClickListener(v->{send.setEnabled(false);a.async(()->{if(signup)return a.service.signUp(email.getText().toString().trim(),password.getText().toString());a.service.signIn(email.getText().toString().trim(),password.getText().toString());return true;},active->{if(active){a.accountChanged();reload();}else{message.setText("인증 메일을 확인한 뒤 로그인해 주세요.");send.setEnabled(true);}},error->{message.setText(error);send.setEnabled(true);});});
+        Button toggle=a.button(signup?"이미 계정이 있나요? 로그인":"처음이신가요? 회원가입",0,UiActivity.TEAL,()->{signup=!signup;render();});toggle.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);toggle.setPadding(0,0,0,0);list.addView(toggle,new LinearLayout.LayoutParams(-1,a.dp(48)));
     }
     void refresh(boolean force){if(!a.service.signedIn()){render();return;}if(loading||!force&&System.currentTimeMillis()-loaded<60000)return;fetch(true);}
     void fetch(boolean reset){

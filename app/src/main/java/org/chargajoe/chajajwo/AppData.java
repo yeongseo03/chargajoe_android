@@ -127,7 +127,11 @@ final class AppData {
         }
         for(Map.Entry<String,List<JSONObject>> e:groups.entrySet()) {
             JSONObject first=e.getValue().get(0); String b=e.getKey();
-            String name=e.getValue().size()==1?first.optString("unit"):first.optString("buildingName",b);
+            Set<String> heads=new HashSet<>();
+            for(JSONObject restaurant:e.getValue()){
+                String unit=restaurant.optString("unit").trim();heads.add(unit.isEmpty()?unit:unit.split("\\s+")[0]);
+            }
+            String name=e.getValue().size()==1?first.optString("unit"):heads.size()==1?heads.iterator().next():first.optString("buildingName",b);
             if(b.equals("75-1동")) name="75-1 식당가";
             places.add(new Place("meal-"+b,"food",name,first.optDouble("latitude"),first.optDouble("longitude"),b,""));
         }

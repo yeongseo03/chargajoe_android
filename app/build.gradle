@@ -2,7 +2,17 @@ plugins { id 'com.android.application' }
 
 def iosDefaults = new Properties()
 rootProject.file('ios-defaults.properties').withInputStream { iosDefaults.load(it) }
-def kakaoKey = providers.gradleProperty('KAKAO_NATIVE_KEY').orElse(iosDefaults.getProperty('KAKAO_NATIVE_KEY')).get()
+// Android uses its own Kakao app. iOS synchronization must never replace this key.
+def kakaoLocal = new Properties()
+if (rootProject.file('kakao.properties').exists()) {
+    rootProject.file('kakao.properties').withInputStream { kakaoLocal.load(it) }
+}
+def kakaoKey = providers.gradleProperty('KAKAO_ANDROID_NATIVE_KEY')
+        .orElse(providers.environmentVariable('KAKAO_ANDROID_NATIVE_KEY'))
+        .orElse(kakaoLocal.getProperty('KAKAO_ANDROID_NATIVE_KEY', '')).get()
+if (kakaoKey && !(kakaoKey ==~ /[0-9a-fA-F]{32}/)) {
+    throw new GradleException('KAKAO_ANDROID_NATIVE_KEY must be a 32-character native app key')
+}
 def supabaseUrl = iosDefaults.getProperty('SUPABASE_URL')
 def supabasePublishableKey = iosDefaults.getProperty('SUPABASE_PUBLISHABLE_KEY')
 def privacyUrl = providers.gradleProperty('PRIVACY_URL').orElse('https://chajajwo-web-mu.vercel.app/android-privacy.html').get()

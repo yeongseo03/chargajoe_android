@@ -20,6 +20,12 @@ app on an emulator, inspect screenshots, check relevant user flows and logcat.
 Only advance sync/applied.json after the native port is implemented and checked.
 Record remaining verification limits honestly in sync/VERIFICATION.md.
 
+The user explicitly chose a separate Android Kakao Developers app. Preserve
+KAKAO_ANDROID_NATIVE_KEY (repository Secret or ignored kakao.properties), and
+never replace it with the iOS native key during synchronization. Supabase remains
+the same iOS project. Compare native source screenshots and Android renders for
+UI changes; do not equate RPC coverage or copied resources with visual fidelity.
+
 Do not overwrite unrelated user edits or force-push. If main advances, integrate
 it and rerun affected checks. Push only the files for this task. If a check or
 permission blocks progress, preserve work and report the concrete failure.

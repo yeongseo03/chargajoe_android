@@ -28,6 +28,8 @@ JDK 17, Android SDK 36, Gradle wrapper를 사용합니다.
 
 Windows에서는 gradlew.bat를 사용합니다. APK는 app/build/outputs/apk/debug/, AAB는 app/build/outputs/bundle/release/에 생성됩니다. 서명 환경 변수가 없으면 release AAB는 스토어 제출용 서명이 없습니다.
 
-카카오 앱 키는 iOS 공개 네이티브 키를 기본값으로 사용합니다. 개발 빌드에서 KAKAO_NATIVE_KEY Gradle 속성으로 대체할 수 있습니다. 패키지 org.chargajoe.chajajwo와 서명 인증서 키 해시를 카카오 앱에 등록해야 합니다. GitHub CI의 디버그 인증서는 저장소 암호화 Secret으로 유지하며 키 저장소를 Git에 넣지 않습니다.
+카카오 지도는 Android 전용 카카오 앱을 사용합니다. 키는 Git에 올리지 않는 루트 kakao.properties의 KAKAO_ANDROID_NATIVE_KEY 값, 같은 이름의 환경 변수 또는 Gradle 속성으로 설정합니다. 우선순위는 Gradle 속성 → 환경 변수 → 로컬 파일입니다. GitHub Actions는 저장소 Secret KAKAO_ANDROID_NATIVE_KEY를 사용합니다. iOS 동기화는 이 설정을 변경하지 않으며 Supabase만 iOS와 공유합니다.
+
+Android 카카오 앱에 패키지 org.chargajoe.chajajwo와 서명 인증서 키 해시를 등록해야 합니다. 현재 개발/CI 디버그 키 해시는 LmzQvCVOO95bh3xBPCPA591gNIA=입니다. CI 디버그 인증서는 암호화 Secret에서 복원하며 키 저장소를 Git에 넣지 않습니다. 키가 없는 체크아웃은 빌드가 가능하지만 지도 대신 장소 목록을 표시합니다.
 
 출시용 서명 환경 변수: SIGNING_STORE_FILE, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD. Google Play에서 다시 서명하는 인증서의 카카오 키 해시도 별도로 등록해야 합니다.

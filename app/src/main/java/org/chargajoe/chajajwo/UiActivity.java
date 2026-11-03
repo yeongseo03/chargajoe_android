@@ -12,7 +12,7 @@ import android.widget.*;
 import java.util.concurrent.*;
 
 abstract class UiActivity extends Activity {
-    static final int TEAL=0xFF0F7F74,INK=0xFF1B2328,SUB=0xFF6B767D,BG=0xFFF6F8F7,WHITE=0xFFFFFFFF,BLUE=0xFF365FC7,BERRY=0xFFA63D66;
+    static final int TEAL=0xFF0F7F74,INK=0xFF000000,SUB=0xFF6B767D,BG=0xFFF2F2F7,WHITE=0xFFFFFFFF,BLUE=0xFF365FC7,BERRY=0xFFA63D66,ORANGE=0xFFF26B1D,LINE=0xFFE4E6E8;
     final ExecutorService network=Executors.newSingleThreadExecutor();
     interface Job<T>{T run() throws Exception;}
     interface Done<T>{void accept(T value);}
@@ -30,24 +30,25 @@ abstract class UiActivity extends Activity {
     GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
     TextView text(String value,int size,int color,boolean bold){
         TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);
-        if(bold)t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));return t;
+        t.setIncludeFontPadding(false);if(bold)t.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));return t;
     }
     void title(LinearLayout p,String value){TextView t=text(value,25,INK,true);t.setPadding(0,dp(10),0,dp(10));p.addView(t);}
     void note(LinearLayout p,String value){TextView t=text(value,14,SUB,false);t.setPadding(0,dp(5),0,dp(5));t.setLineSpacing(dp(3),1);p.addView(t);}
     void section(LinearLayout p,String value){TextView t=text(value,18,INK,true);t.setPadding(0,dp(18),0,dp(8));p.addView(t);}
-    Button button(String value,Runnable action){return button(value,TEAL,WHITE,action);}
+    Button button(String value,Runnable action){return button(value,WHITE,TEAL,action);}
     Button button(String value,int bg,int fg,Runnable action){
-        Button b=new Button(this);b.setText(value);b.setTextSize(14);b.setAllCaps(false);b.setTextColor(fg);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x220F7F74),shape(bg,14),null));b.setMinHeight(dp(44));b.setMinimumHeight(dp(44));b.setPadding(dp(12),0,dp(12),0);
+        Button b=new Button(this,null,0);b.setText(value);b.setTextSize(15);b.setAllCaps(false);b.setTextColor(fg);b.setIncludeFontPadding(false);b.setGravity(Gravity.CENTER);
+        b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setStateListAnimator(null);b.setElevation(0);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x220F7F74),shape(bg,24),null));b.setPadding(dp(14),0,dp(14),0);
         b.setOnClickListener(v->action.run());return b;
     }
-    Button action(LinearLayout p,String label,Runnable run){Button b=button(label,run);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48));lp.topMargin=dp(8);p.addView(b,lp);return b;}
+    Button action(LinearLayout p,String label,Runnable run){Button b=button(label,TEAL,WHITE,run);b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x220F7F74),shape(TEAL,14),null));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(48));lp.topMargin=dp(8);p.addView(b,lp);return b;}
     LinearLayout card(LinearLayout p){
         LinearLayout c=column();c.setPadding(dp(16),dp(14),dp(16),dp(14));c.setBackground(shape(WHITE,20));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(12);p.addView(c,lp);return c;
     }
     LinearLayout page(){
-        LinearLayout p=column();p.setPadding(dp(18),dp(12),dp(18),dp(28));p.setBackgroundColor(BG);return p;
+        LinearLayout p=column();p.setPadding(dp(16),dp(12),dp(16),dp(24));p.setBackgroundColor(BG);return p;
     }
     ScrollView scroll(LinearLayout p){ScrollView s=new ScrollView(this);s.setFillViewport(true);s.addView(p);return s;}
     EditText input(LinearLayout p,String hint,boolean multiline){
@@ -62,7 +63,32 @@ abstract class UiActivity extends Activity {
     void chips(LinearLayout p,String[] labels,int selected,java.util.function.IntConsumer action){
         HorizontalScrollView sc=new HorizontalScrollView(this);sc.setHorizontalScrollBarEnabled(false);LinearLayout r=row();sc.addView(r);
         for(int i=0;i<labels.length;i++){final int index=i;Button b=button(labels[i],i==selected?TEAL:WHITE,i==selected?WHITE:TEAL,()->action.accept(index));
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(44));lp.rightMargin=dp(6);r.addView(b,lp);}p.addView(sc);
+            b.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));b.setSelected(i==selected);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(44));lp.rightMargin=dp(8);r.addView(b,lp);}p.addView(sc);
+    }
+    android.graphics.drawable.Drawable icon(int res,int size,int color){Drawable d=getDrawable(res).mutate();d.setTint(color);d.setBounds(0,0,dp(size),dp(size));return d;}
+    ImageView image(int res,int size,int color){ImageView v=new ImageView(this);v.setImageDrawable(icon(res,size,color));v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);return v;}
+    Button iconButton(int res,String label,int color,Runnable run){Button b=button("",0,color,run);b.setContentDescription(label);b.setPadding(dp(10),dp(10),dp(10),dp(10));b.setCompoundDrawables(icon(res,24,color),null,null,null);return b;}
+    void leadingIcon(TextView t,int res,int size,int color){t.setCompoundDrawables(icon(res,size,color),null,null,null);t.setCompoundDrawablePadding(dp(8));}
+    void gap(LinearLayout p,int height){p.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}
+    void divider(LinearLayout p,int color){View d=new View(this);d.setBackgroundColor(color);p.addView(d,new LinearLayout.LayoutParams(-1,dp(1)));}
+    void toolbar(LinearLayout parent,String title,Button left,Button right){
+        FrameLayout bar=new FrameLayout(this);TextView label=text(title,17,INK,true);label.setGravity(Gravity.CENTER);bar.addView(label,new FrameLayout.LayoutParams(-1,-1));
+        if(left!=null)bar.addView(left,new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.LEFT|Gravity.CENTER_VERTICAL));
+        if(right!=null)bar.addView(right,new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.RIGHT|Gravity.CENTER_VERTICAL));
+        parent.addView(bar,new LinearLayout.LayoutParams(-1,dp(44)));
+    }
+    EditText searchField(LinearLayout p,String hint,int color){
+        EditText e=new EditText(this);e.setSingleLine(true);e.setTextSize(17);e.setTextColor(INK);e.setHintTextColor(0xFF898B90);e.setHint(hint);e.setIncludeFontPadding(false);
+        e.setPadding(dp(10),0,dp(10),0);e.setBackground(shape(color,12));leadingIcon(e,R.drawable.ic_search,20,0xFF898B90);p.addView(e,new LinearLayout.LayoutParams(-1,dp(36)));return e;
+    }
+    void segments(LinearLayout p,String[] labels,int selected,java.util.function.IntConsumer action){
+        LinearLayout r=row();r.setBackground(shape(0xFFE4E4EA,9));r.setPadding(dp(2),dp(2),dp(2),dp(2));
+        for(int i=0;i<labels.length;i++){final int index=i;Button b=button(labels[i],i==selected?WHITE:0,INK,()->action.accept(index));b.setTextSize(13);b.setPadding(dp(4),0,dp(4),0);b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x11000000),shape(i==selected?WHITE:0,7),null));b.setSelected(i==selected);if(i==selected){b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setElevation(dp(1));}r.addView(b,new LinearLayout.LayoutParams(0,dp(28),1));}
+        p.addView(r,new LinearLayout.LayoutParams(-1,dp(32)));
+    }
+    void groupRow(LinearLayout p,String label,int icon,Runnable run){
+        LinearLayout r=row();r.setPadding(dp(16),0,dp(12),0);if(icon!=0){ImageView i=image(icon,20,TEAL);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(22),dp(22));ip.rightMargin=dp(12);r.addView(i,ip);}
+        r.addView(text(label,16,INK,false),new LinearLayout.LayoutParams(0,dp(48),1));r.addView(image(R.drawable.ic_chevron_right,16,SUB),new LinearLayout.LayoutParams(dp(18),dp(20)));r.setBackground(new RippleDrawable(ColorStateList.valueOf(0x110F7F74),null,null));r.setOnClickListener(v->run.run());r.setContentDescription(label);r.setFocusable(true);p.addView(r);
     }
     AlertDialog dialog(String title,LinearLayout content){return new AlertDialog.Builder(this).setTitle(title).setView(scroll(content)).setNegativeButton("닫기",null).create();}
     void confirm(String title,String message,Runnable action){new AlertDialog.Builder(this).setTitle(title).setMessage(message).setNegativeButton("취소",null).setPositiveButton("확인",(d,w)->action.run()).show();}

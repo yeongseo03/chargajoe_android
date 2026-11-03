@@ -9,6 +9,8 @@ jobs:
   debug:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      KAKAO_ANDROID_NATIVE_KEY: ${{ secrets.KAKAO_ANDROID_NATIVE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -28,6 +30,9 @@ jobs:
             chmod 600 "$HOME/.android/debug.keystore"
           fi
       - run: python3 tools/check_parity.py
+      - name: Verify Android map configuration
+        if: github.event_name != 'pull_request'
+        run: test -n "$KAKAO_ANDROID_NATIVE_KEY"
       - run: chmod +x ./gradlew && ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug bundleRelease
       - uses: actions/upload-artifact@v4
         with:

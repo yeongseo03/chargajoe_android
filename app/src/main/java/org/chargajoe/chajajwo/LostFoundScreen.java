@@ -2,6 +2,7 @@ package org.chargajoe.chajajwo;
 
 import android.app.*;
 import android.widget.*;
+import android.view.*;
 import java.time.*;
 import java.util.*;
 import org.json.*;
@@ -36,25 +37,26 @@ final class LostFoundScreen {
     }
     static JSONArray arr(JSONObject r,String key){JSONArray a=r.optJSONArray(key);return a==null?new JSONArray():a;}
     void render(){
-        content.removeAllViews();a.title(content,"분실물");a.note(content,"학교 안에서 발견하거나 잃어버린 물건을 공유해요.");
-        LinearLayout actions=a.row();actions.addView(a.button("분실물을 발견했어요",()->a.requireAccount(()->editor(true))),new LinearLayout.LayoutParams(0,a.dp(64),1));
-        actions.addView(a.button("물건을 잃어버렸어요",()->a.requireAccount(()->editor(false))),new LinearLayout.LayoutParams(0,a.dp(64),1));content.addView(actions);
-        a.chips(content,new String[]{"분실물센터","발견된 물건","찾는 물건"},section,i->{section=i;render();});if(!error.isEmpty())a.note(content,error);
-        a.action(content,loading?"불러오는 중…":"새로고침",()->refresh(true)).setEnabled(!loading);
+        content.removeAllViews();content.setPadding(a.dp(16),0,a.dp(16),a.dp(24));a.toolbar(content,"분실물",null,a.iconButton(R.drawable.ic_refresh_cw,"새로고침",UiActivity.TEAL,()->refresh(true)));a.gap(content,16);content.addView(a.text("학교 안에서 발견하거나 잃어버린 물건을 공유해요.",15,UiActivity.SUB,false));a.gap(content,16);
+        LinearLayout actions=a.row();actions.addView(reportAction("분실물을\n발견했어요",R.drawable.ic_package,()->a.requireAccount(()->editor(true))),new LinearLayout.LayoutParams(0,a.dp(100),1));
+        LinearLayout.LayoutParams lostButton=new LinearLayout.LayoutParams(0,a.dp(100),1);lostButton.leftMargin=a.dp(12);actions.addView(reportAction("물건을\n잃어버렸어요",R.drawable.ic_search,()->a.requireAccount(()->editor(false))),lostButton);content.addView(actions);a.gap(content,16);
+        a.segments(content,new String[]{"분실물센터","발견된 물건","찾는 물건"},section,i->{section=i;render();});a.gap(content,4);if(!error.isEmpty())a.note(content,error);
         if(section==0)for(int i=0;i<centers.length();i++)center(content,centers.optJSONObject(i));
         else if(!a.service.signedIn())a.note(content,"게시물 조회는 로그인 후 이용할 수 있어요.");
         else{JSONArray rows=section==1?found:lost;if(rows.length()==0)a.note(content,"등록된 물건이 없어요. 첫 신고를 등록해 주세요.");
             for(int i=0;i<rows.length();i++){JSONObject item=rows.optJSONObject(i);LinearLayout c=a.card(content);a.section(c,item.optString("title"));a.note(c,item.optString("category")+" · "+item.optString("location_name"));a.note(c,section==1?"회원이 등록한 습득 정보":"회원이 등록한 분실 추정 장소");c.setOnClickListener(v->detail(item,section==1));}}
         if(a.service.signedIn())responses();else a.action(content,"로그인하고 습득물·분실 의뢰 보기",()->a.auth(()->refresh(true)));
     }
+    View reportAction(String label,int icon,Runnable run){LinearLayout c=a.column();c.setPadding(a.dp(14),a.dp(14),a.dp(14),a.dp(14));c.setBackground(a.shape(UiActivity.WHITE,14));c.addView(a.image(icon,24,UiActivity.TEAL),new LinearLayout.LayoutParams(a.dp(24),a.dp(24)));a.gap(c,8);c.addView(a.text(label,15,UiActivity.TEAL,true));c.setContentDescription(label.replace('\n',' '));c.setFocusable(true);c.setOnClickListener(v->run.run());return c;}
     void center(LinearLayout parent,JSONObject c){
-        LinearLayout card=a.card(parent);a.section(card,c.optString("name"));a.note(card,c.optString("building")+" · "+c.optString("room"));
-        a.note(card,c.isNull("weekday_hours")||c.optString("weekday_hours").isEmpty()?"운영시간 미확인":c.optString("weekday_hours"));
-        a.note(card,c.optString("weekend_holiday_note"));a.note(card,c.optString("custody_note"));
-        a.action(card,"지도에서 보기",()->focus("center:"+c.optString("id"),c));
-        if(!c.isNull("phone")&&!c.optString("phone").isEmpty())a.action(card,"전화",()->a.open("tel:"+c.optString("phone")));
-        a.action(card,"공식 안내",()->a.open(c.optString("source_url")));a.note(card,"확인 기준: "+c.optString("checked_on"));
+        LinearLayout card=a.card(parent);card.setPadding(a.dp(15),a.dp(15),a.dp(15),a.dp(15));card.setBackground(a.shape(UiActivity.WHITE,13));card.addView(a.text(c.optString("name"),17,UiActivity.INK,true));a.gap(card,8);card.addView(a.text(c.optString("building")+" · "+c.optString("room"),15,UiActivity.INK,false));a.gap(card,8);
+        card.addView(a.text(c.isNull("weekday_hours")||c.optString("weekday_hours").isEmpty()?"운영시간 미확인":c.optString("weekday_hours"),15,UiActivity.TEAL,false));a.gap(card,8);
+        card.addView(a.text(c.optString("weekend_holiday_note"),12,UiActivity.SUB,false));a.gap(card,8);card.addView(a.text(c.optString("custody_note"),12,UiActivity.INK,false));a.gap(card,8);
+        LinearLayout actions=a.row();smallLink(actions,"지도",R.drawable.ic_map,()->focus("center:"+c.optString("id"),c));
+        if(!c.isNull("phone")&&!c.optString("phone").isEmpty())smallLink(actions,"전화",R.drawable.ic_phone,()->a.open("tel:"+c.optString("phone")));
+        smallLink(actions,"공식 안내",R.drawable.ic_external_link,()->a.open(c.optString("source_url")));card.addView(actions);a.gap(card,8);card.addView(a.text("확인 기준: "+c.optString("checked_on"),11,UiActivity.SUB,false));
     }
+    void smallLink(LinearLayout parent,String label,int icon,Runnable run){Button b=a.button(label,0x100F7F74,UiActivity.TEAL,run);b.setTextSize(12);b.setPadding(a.dp(8),0,a.dp(8),0);a.leadingIcon(b,icon,12,UiActivity.TEAL);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,a.dp(32));lp.rightMargin=a.dp(8);parent.addView(b,lp);}
     void responses(){
         if(claims.length()>0)a.section(content,"내가 보낸 소유권 확인 요청");
         for(int i=0;i<claims.length();i++){JSONObject c=claims.optJSONObject(i);a.note(content,c.optString("found_title")+" · "+status(c.optString("status")));}
