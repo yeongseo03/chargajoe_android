@@ -13,14 +13,17 @@ import java.util.concurrent.*;
 
 abstract class UiActivity extends Activity {
     static final int TEAL=0xFF0F7F74,INK=0xFF000000,SUB=0xFF6B767D,BG=0xFFF2F2F7,WHITE=0xFFFFFFFF,BLUE=0xFF365FC7,BERRY=0xFFA63D66,ORANGE=0xFFF26B1D,LINE=0xFFE4E6E8;
+    private final java.util.List<AlertDialog> dialogs=new java.util.ArrayList<>();
+    void dismissDialogs(){for(AlertDialog d:new java.util.ArrayList<>(dialogs))if(d.isShowing())d.dismiss();dialogs.clear();}
+    private AlertDialog track(AlertDialog d){dialogs.add(d);d.setOnDismissListener(v->dialogs.remove(d));return d;}
     final ExecutorService network=Executors.newSingleThreadExecutor();
     interface Job<T>{T run() throws Exception;}
     interface Done<T>{void accept(T value);}
     <T> void async(Job<T> job,Done<T> done){
-        async(job,done,message->new AlertDialog.Builder(this).setTitle("확인이 필요해요").setMessage(message).setPositiveButton("확인",null).show());
+        async(job,done,message->track(new AlertDialog.Builder(this).setTitle("확인이 필요해요").setMessage(message).setPositiveButton("확인",null).create()).show());
     }
     <T> void async(Job<T> job,Done<T> done,Done<String> error){
-        network.execute(()->{try{T value=job.run();runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())done.accept(value);});}
+        network.execute(()->{try{T value=job.run();long epoch=this instanceof MainActivity?((MainActivity)this).service.epoch():-1;runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()&&(!(this instanceof MainActivity)||((MainActivity)this).service.epoch()==epoch))done.accept(value);});}
             catch(Exception e){String message=e.getMessage()==null?"연결 상태를 확인하고 다시 시도해주세요.":e.getMessage();
                 runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())error.accept(message);});}});
     }
@@ -94,9 +97,9 @@ abstract class UiActivity extends Activity {
         LinearLayout r=row();r.setPadding(dp(16),0,dp(12),0);if(icon!=0){ImageView i=image(icon,20,TEAL);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(22),dp(22));ip.rightMargin=dp(12);r.addView(i,ip);}
         r.addView(text(label,16,INK,false),new LinearLayout.LayoutParams(0,dp(48),1));r.addView(image(R.drawable.ic_chevron_right,16,SUB),new LinearLayout.LayoutParams(dp(18),dp(20)));r.setBackground(new RippleDrawable(ColorStateList.valueOf(0x110F7F74),null,null));r.setOnClickListener(v->run.run());r.setContentDescription(label);r.setFocusable(true);p.addView(r);
     }
-    AlertDialog dialog(String title,LinearLayout content){return new AlertDialog.Builder(this).setTitle(title).setView(scroll(content)).setNegativeButton("닫기",null).create();}
-    void confirm(String title,String message,Runnable action){new AlertDialog.Builder(this).setTitle(title).setMessage(message).setNegativeButton("취소",null).setPositiveButton("확인",(d,w)->action.run()).show();}
+    AlertDialog dialog(String title,LinearLayout content){return track(new AlertDialog.Builder(this).setTitle(title).setView(scroll(content)).setNegativeButton("닫기",null).create());}
+    void confirm(String title,String message,Runnable action){track(new AlertDialog.Builder(this).setTitle(title).setMessage(message).setNegativeButton("취소",null).setPositiveButton("확인",(d,w)->action.run()).create()).show();}
     void open(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("연결할 앱을 찾을 수 없어요");}}
     void toast(String message){Toast.makeText(this,message,Toast.LENGTH_SHORT).show();}
-    @Override protected void onDestroy(){network.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){dismissDialogs();network.shutdownNow();super.onDestroy();}
 }

@@ -4,20 +4,23 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.*;
 
-/** Exact session-only semantics of iOS QuestSession, not a payment backend. */
+/** Verified server feed plus pure geometry helpers. Demo fixtures are never used at runtime. */
 final class QuestStore {
     final List<JSONObject> quests = new ArrayList<>();
     final Map<String,String> progress = new HashMap<>();
     QuestStore(JSONArray rows) { for(int i=0;i<rows.length();i++) quests.add(rows.optJSONObject(i)); }
-    boolean accept(JSONObject q) {
-        String id=q.optString("id");
-        if(!q.optString("mode").equals("firstCome") || progress.containsKey(id))return false;
-        progress.put(id,"accepted");return true;
+    void clear(){quests.clear();progress.clear();}
+    void replace(JSONArray rows) throws Exception {
+        List<JSONObject> mapped=new ArrayList<>();
+        for(int i=0;i<rows.length();i++)mapped.add(normalize(rows.getJSONObject(i)));
+        clear();quests.addAll(mapped);
+        for(JSONObject q:mapped){String state=q.optString("my_participation_status");if(!state.isEmpty()&&!state.equals("null"))progress.put(q.getString("id"),state);}
     }
-    boolean submit(JSONObject q,String text) {
-        String id=q.optString("id");
-        if(!q.optString("mode").equals("resultReward") || progress.containsKey(id) || text.trim().codePointCount(0,text.trim().length())<10)return false;
-        progress.put(id,"resultPending");return true;
+    static JSONObject normalize(JSONObject source) throws Exception {
+        JSONObject q=new JSONObject(source.toString()),point=q.getJSONObject("coordinate");
+        q.put("latitude",point.getDouble("latitude"));q.put("longitude",point.getDouble("longitude"));
+        if(!valid(q)||!AuthContract.uuid(q.getString("id")))throw new IllegalArgumentException("퀘스트 응답을 확인할 수 없어요.");
+        return q;
     }
     static boolean valid(JSONObject q) {
         return !q.optString("title").trim().isEmpty() && q.optInt("reward")>0 && q.optInt("reward")<=1_000_000

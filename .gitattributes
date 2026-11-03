@@ -5,3 +5,5 @@ gradlew text eol=lf
 # Preserve canonical imported bytes and the corresponding hashes on every OS.
 upstream/** -text
 app/src/main/assets/** -text
+
+upstream-features/** -text

@@ -1,0 +1,16 @@
+{
+  "passed": [
+    "Auth-first entry; no home tabs or guest access",
+    "Valid email/password enables login without submitting credentials",
+    "Signup return, disabled consent submission and pre-auth privacy",
+    "Reset validation; official QR guide and explicit consent gate",
+    "No-verifier callback rejected; no session or home created",
+    "Private quest access returns to auth even in DEBUG public preview",
+    "Private transaction access is authenticated"
+  ],
+  "limits": [
+    "No real OAuth grant or QR scan",
+    "No real signup, auth email delivery, account deletion or financial writes",
+    "Authenticated quest roles use the shared server RPC contracts; no production actors were created"
+  ]
+}

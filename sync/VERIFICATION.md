@@ -1,4 +1,70 @@
-# Verification — 2026-11-03
+# Account and quest port verification — 2026-11-04
+
+Source feature: myunlee133-beep/charg_a_joe_app codex/login-ui-kakao-qr
+88857c6357154ff52103d38fb1c133fb8e1ef7b8. Android base: 3225870.
+The baseline iOS main pointer in applied.json remains 4ea2e739522b; this
+explicit user-requested feature is pinned separately in account-feature.json.
+
+## Passed
+
+- python tools/check_parity.py: 49 baseline references, 9 account feature source
+  hashes, 52 RPC names including 19 account/quest operations; identical shared
+  public Supabase configuration and five canonical policy documents.
+- Gradle testDebugUnitTest: 15 tests, zero failures/errors. Includes RFC PKCE
+  vector, callback destination/expiry/verifier/duplicate rejection, minimal
+  provider scopes, document tamper rejection, input validation, server quest
+  coordinate mapping and atomic cache replacement.
+- Gradle assembleDebug, lintDebug (no errors), bundleRelease.
+- Existing emulator package updated using the same development certificate,
+  without deleting its app data. Android Kakao map key and repository Secret
+  were preserved. No signing key is committed.
+- Seven read-only emulator flows in screenshots/2026-11-04-account/report.json:
+  login-first root, input validation without submission, signup return/consent
+  gate/pre-auth policy, password reset and QR guide, rejected no-verifier callback,
+  private quest boundary, private transaction boundary. No new app crash entries.
+- Native iOS login reference output/appetize-login-polish/login-final.png was
+  compared with Android at 402dp width excluding OS safe areas. Brand/header,
+  white input card, paired recovery/signup links, social circle sizes, restored
+  Kakao mark, centered QR action, footer and removed tagline were inspected.
+  Android checkboxes/dialogs retain native semantics; pixel identity is not claimed.
+
+## Implemented behavior
+
+A single app-wide session owner uses Android Keystore AES-GCM encrypted private
+files, serialized refresh and account generations. Browser/email callbacks
+require the device PKCE verifier, an unexpired flow and the exact callback.
+Recovery stays ahead of home. Tabs/map/location views are constructed only after
+authentication and server-confirmed account readiness. Account transitions clear
+private page caches, dialogs, password drafts and previous consent choices.
+
+Published policy bodies are displayed unchanged and verified by SHA-256 before
+consent submission. The Android policy reader separately explains its Keystore
+storage because the shared document also mentions iOS Keychain. Real quest
+registration, participation, review, cancellation, transaction records, optional
+per-transaction bank disclosure/withdrawal, transfer report, receipt and dispute
+use the existing server RPCs. No client chooses the actor user_id or recipient.
+The demo fixture stays solely for geometry tests and is not a runtime fallback.
+
+Google/Kakao use the shared Supabase OAuth provider configuration. The separate
+Android native Kakao key remains map configuration. Apple activation is deferred.
+QR opens the official account page with prompt=login after guidance and consent;
+the user chooses QR there, subject to Kakao environment support.
+
+## Remaining verification
+
+- Real Google/Kakao browser grant, QR scan, callback token exchange and email receipt
+  were not performed with a real user.
+- No production account creation/deletion, quest or bank writes, SQL migration,
+  existing-user transfer, actual bank transfer or Play deployment was performed.
+- Authenticated two-person quest/payment scenarios require real test accounts;
+  runtime ownership enforcement remains on the already configured shared backend.
+- Release signing and physical-device GPS/compass testing remain separate.
+- DEBUG public preview does not create sessions or grant private RPC permissions.
+  Release ignores that preview intent.
+- Future automatic iOS-main synchronization must preserve this explicit feature
+  until upstream main includes it and the overlay is reconciled.
+
+# Previous baseline verification — 2026-11-03
 
 Baseline: myunlee133-beep/charg_a_joe_app main 4ea2e739522bdb434859b2720e772e4e9980e4a8
 

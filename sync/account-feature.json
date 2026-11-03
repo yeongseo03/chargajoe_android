@@ -1,0 +1,51 @@
+{
+  "repository": "myunlee133-beep/charg_a_joe_app",
+  "branch": "codex/login-ui-kakao-qr",
+  "commit": "88857c6357154ff52103d38fb1c133fb8e1ef7b8",
+  "purpose": "Explicit user-requested account/quest port on top of the separately pinned iOS main baseline",
+  "files": {
+    "ios/Chajajwo/AccountStore.swift": "a3dc72a07629f8dc83b2def7644d859e272b0773df7a5e3e46b64e1e117b484b",
+    "ios/Chajajwo/AccountViews.swift": "96583cbba9654580fc6b07c6b07f0abe9fe427884f2e86130b6643551d3bd5ae",
+    "ios/Chajajwo/ChajajwoApp.swift": "b397f094f6ad6ef0334c05b6624fd68b29cf38e03e6f7d561d752bcf9da9257d",
+    "ios/Chajajwo/QuestAccountAPI.swift": "b75d32b1659175a5ea316d0700d5866690dce310b2dbbd7e0ef408011e878d83",
+    "ios/Chajajwo/QuestTransactionsView.swift": "7171a1875afbec110277d85fa170a58c21c8cbfb7a316c44dbd940a4242b4730",
+    "ios/Chajajwo/QuestInteractionViews.swift": "a793c6e3c5ed1c204fb07df5b4bbc3587b15effab6f4de4a228d28221569f9a3",
+    "ios/Chajajwo/Core/QuestModels.swift": "1f2579264d51677bca54dda100f8dc0299655b6ba7ffb319cce5c381440d4ade",
+    "ios/Chajajwo/Resources/account-policies.json": "29262c2cbbdf57336d8618552f0c2a22f837de932dbdb619298cd01bd01746b4",
+    "ios/Chajajwo/Store.swift": "c72952ff883f142e4c6c7efd6d8319579abcb275f92754e6fd03796d3b52f333"
+  },
+  "required_rpcs": [
+    "account_accept_policies",
+    "account_complete_onboarding",
+    "account_delete",
+    "account_me",
+    "account_policies",
+    "quest_accept",
+    "quest_cancel",
+    "quest_create",
+    "quest_dispute",
+    "quest_feed",
+    "quest_my_transactions",
+    "quest_remove_transfer_details",
+    "quest_results",
+    "quest_review",
+    "quest_save_transfer_details",
+    "quest_submit",
+    "quest_transfer_confirm",
+    "quest_transfer_details",
+    "quest_transfer_report"
+  ],
+  "replaced_rpcs": {
+    "community_delete_account": "account_delete"
+  },
+  "native_features": [
+    "AccountScreen.java",
+    "AuthContract.java",
+    "SessionVault.java",
+    "SupabaseApi.java",
+    "QuestScreen.java",
+    "QuestStore.java"
+  ],
+  "implemented_on": "2026-11-04",
+  "verification": "sync/VERIFICATION.md"
+}

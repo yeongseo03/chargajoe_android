@@ -31,15 +31,30 @@ def main():
         assert (app / original).read_bytes() == (assets / target).read_bytes(), target
     required = set()
     for name in ("CommunityAPI.swift", "LostFoundAPI.swift"):
-        required |= set(re.findall(r'"((?:community|lf)_[a-z_]+)"', (app / name).read_text(encoding="utf-8")))
+        required |= set(re.findall(r'"((?:community|lf|account|quest)_[a-z_]+)"', (app / name).read_text(encoding="utf-8")))
+    feature_path = ROOT / "sync/account-feature.json"
+    assert feature_path.exists() or not (ROOT / "app/src/main/java/org/chargajoe/chajajwo/AccountScreen.java").exists(), "Account feature source pin is missing"
+    feature = json.loads(feature_path.read_text(encoding="utf-8")) if feature_path.exists() else None
+    if feature:
+        for relative, digest in feature["files"].items():
+            assert hashlib.sha256((ROOT / "upstream-features/account" / relative).read_bytes()).hexdigest() == digest, relative
+        assert (ROOT / "upstream-features/account/ios/Chajajwo/Resources/account-policies.json").read_bytes() == (assets / "account-policies.json").read_bytes()
+        # Shared account deletion supersedes the previous community-only entry.
+        for old, new in feature["replaced_rpcs"].items():
+            required.discard(old)
+            required.add(new)
+        required.update(feature["required_rpcs"])
+        for name in feature["native_features"]:
+            assert (ROOT / "app/src/main/java/org/chargajoe/chajajwo" / name).is_file(), name
     native = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "app/src/main/java").rglob("*.java"))
-    missing = required - set(re.findall(r'"((?:community|lf)_[a-z_]+)"', native))
+    missing = required - set(re.findall(r'"((?:community|lf|account|quest)_[a-z_]+)"', native))
     assert not missing, f"Missing iOS RPCs: {sorted(missing)}"
     assert "/rest/v1/found_items" not in native and "/rest/v1/lost_cases" not in native
     assert "npbigfqpfokecdgryusm" not in (ROOT / "gradle.properties").read_text(encoding="utf-8")
     for key, path in applied["features"].items():
         assert (ROOT / path).is_file(), key
     print(f"PASS: iOS {lock['commit'][:12]}, {len(lock['files'])} reference hashes, {len(required)} RPCs, shared Supabase and bundled resources")
+    if feature: print("PASS: explicit account feature", feature["commit"][:12], "and", len(feature["required_rpcs"]), "account/quest RPCs")
     print("This verifies contracts and coverage, not pixel-identical rendering or authenticated server workflows.")
 
 

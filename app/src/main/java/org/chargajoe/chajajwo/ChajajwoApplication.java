@@ -4,6 +4,8 @@ import android.app.Application;
 import com.kakao.vectormap.KakaoMapSdk;
 
 public final class ChajajwoApplication extends Application {
+    private SupabaseApi account;
+    synchronized SupabaseApi account(){if(account==null)account=new SupabaseApi(this);return account;}
     private CampusData campus;
     private AppData dining;
     synchronized CampusData campus() {

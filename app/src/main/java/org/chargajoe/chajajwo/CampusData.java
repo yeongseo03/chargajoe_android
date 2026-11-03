@@ -11,7 +11,7 @@ final class CampusData {
     final QuestStore quests;
     CampusData(Context c) throws Exception {
         buildings=array(c,"campus_buildings.json");fallbackCenters=array(c,"centers.json");
-        contract=new JSONObject(read(c,"ios-contract.json"));quests=new QuestStore(array(c,"quests.json"));
+        contract=new JSONObject(read(c,"ios-contract.json"));quests=new QuestStore(new JSONArray());
     }
     static String read(Context c,String name) throws Exception {
         try(InputStream in=c.getAssets().open(name)){return AppData.read(in);}

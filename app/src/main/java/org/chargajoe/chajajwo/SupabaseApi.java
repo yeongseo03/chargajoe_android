@@ -1,160 +1,109 @@
 package org.chargajoe.chajajwo;
-
 import android.content.Context;
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
-import android.util.AtomicFile;
-import android.util.Base64;
-import org.json.JSONArray;
-import org.json.JSONObject;
-import org.json.JSONTokener;
-import java.io.File;
-import java.io.FileOutputStream;
+import org.json.*;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.net.*;
 import java.nio.charset.StandardCharsets;
-import java.security.KeyStore;
-import java.time.LocalDate;
-import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.GCMParameterSpec;
-
-/** Shared iOS Supabase project, RPC-only data access. All methods that access the network run on a worker thread. */
+/** Sole app-wide session owner; RPC-only access and server-owned auth UUIDs. */
 final class SupabaseApi {
-    private static final String KEY_ALIAS="chajajwo_supabase_session";
-    private final Context context;
-    private final String baseUrl, publishableKey;
-    private String accessToken="";
-    private volatile String refreshToken="", userId="", email="";
-    private long expiresAt=0;
-
-    SupabaseApi(Context context) {
-        this.context=context.getApplicationContext();
-        baseUrl=BuildConfig.SUPABASE_URL.replaceAll("/+$","");
-        publishableKey=BuildConfig.SUPABASE_PUBLISHABLE_KEY;
-        restoreSession();
-    }
-    boolean configured() {return baseUrl.startsWith("https://") && !publishableKey.isEmpty();}
-    boolean signedIn() {return !refreshToken.isEmpty() && !userId.isEmpty();}
-    String email() {return email;}
-
-    synchronized boolean signUp(String email,String password) throws Exception {
-        JSONObject body=new JSONObject().put("email",email).put("password",password);
-        JSONObject response=new JSONObject(request("POST","/auth/v1/signup",body,false));
-        if(!response.optString("access_token").isEmpty()) {
-            acceptSession(response,email); ensureProfile(); return true;
-        }
-        return false; // Email confirmation is required.
-    }
-    synchronized void signIn(String email,String password) throws Exception {
-        JSONObject body=new JSONObject().put("email",email).put("password",password);
-        acceptSession(new JSONObject(request("POST","/auth/v1/token?grant_type=password",body,false)),email);
-        ensureProfile();
-    }
-    synchronized void signOut() {
-        try {if(!accessToken.isEmpty())request("POST","/auth/v1/logout",new JSONObject(),true);} catch(Exception ignored) {}
-        clearSession();
-    }
-    private volatile JSONObject profile;
-    JSONObject profile() { return profile; }
-    synchronized void prepare() throws Exception {
-        if (signedIn()) { refreshIfNeeded(); ensureProfile(); }
-    }
-    private void ensureProfile() throws Exception {
-        Object result = rpc("community_ensure_profile", new JSONObject(), true);
-        if (result instanceof JSONObject) profile=(JSONObject)result;
-    }
-    synchronized Object rpc(String name, JSONObject body) throws Exception { return rpc(name,body,true); }
-    synchronized Object rpc(String name, JSONObject body, boolean authenticated) throws Exception {
-        if (!name.matches("(?:community|lf)_[a-z_]+")) throw new IllegalArgumentException("Unknown API");
-        return new JSONTokener(request("POST","/rest/v1/rpc/"+name,body,authenticated)).nextValue();
-    }
-    synchronized JSONArray array(String name, JSONObject body, boolean authenticated) throws Exception {
-        Object result=rpc(name,body,authenticated);
-        if (!(result instanceof JSONArray)) throw new IllegalStateException("목록 응답을 확인할 수 없어요");
-        return (JSONArray)result;
-    }
-    synchronized void deleteAccount() throws Exception {
-        Object ok=rpc("community_delete_account",new JSONObject().put("p_confirm","사랑방 계정 삭제"));
-        if (!Boolean.TRUE.equals(ok)) throw new IllegalStateException("계정 삭제를 완료하지 못했어요");
-        clearSession();
-    }
-    private void acceptSession(JSONObject response,String fallbackEmail) throws Exception {
-        String access=response.optString("access_token"),refresh=response.optString("refresh_token");
-        JSONObject user=response.optJSONObject("user");
-        if(access.isEmpty()||refresh.isEmpty()||user==null||user.optString("id").isEmpty())
-            throw new IllegalStateException("로그인 응답을 확인할 수 없어요");
-        accessToken=access; refreshToken=refresh; userId=user.optString("id");
-        email=user.optString("email",fallbackEmail);
-        expiresAt=System.currentTimeMillis()+Math.max(60,response.optLong("expires_in",3600))*1000;
-        saveSession();
-    }
-    private void refreshIfNeeded() throws Exception {
-        if(refreshToken.isEmpty())throw new IllegalStateException("로그인이 필요해요");
-        if(System.currentTimeMillis()<expiresAt-60_000 && !accessToken.isEmpty())return;
-        JSONObject response=new JSONObject(request("POST","/auth/v1/token?grant_type=refresh_token",
-            new JSONObject().put("refresh_token",refreshToken),false));
-        acceptSession(response,email);
-    }
-    private String request(String method,String path,JSONObject body,boolean authenticated) throws Exception {
-        if(!configured())throw new IllegalStateException("서버 연결 설정이 필요해요");
-        if(authenticated)refreshIfNeeded();
-        HttpURLConnection connection=(HttpURLConnection)new URL(baseUrl+path).openConnection();
-        connection.setConnectTimeout(10000);connection.setReadTimeout(15000);
-        connection.setRequestMethod(method); connection.setRequestProperty("apikey",publishableKey);
-        connection.setRequestProperty("Accept","application/json");
-        if(authenticated)connection.setRequestProperty("Authorization","Bearer "+accessToken);
-        if(body!=null) {
-            connection.setDoOutput(true); connection.setRequestProperty("Content-Type","application/json");
-            byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);
-            try(java.io.OutputStream out=connection.getOutputStream()){out.write(bytes);}
-        }
-        try {
-            int status=connection.getResponseCode();
-            InputStream stream=status>=200&&status<300?connection.getInputStream():connection.getErrorStream();
-            String response=stream==null?"":AppData.read(stream);
-            if(status>=200&&status<300)return response;
-            JSONObject error;try{error=new JSONObject(response);}catch(Exception ignored){error=new JSONObject();}
-            String detail=error.optString("msg",error.optString("message",error.optString("error_description","")));
-            if(status==401||status==403)throw new IllegalStateException("로그인 또는 서버 권한을 확인해 주세요"+(detail.isEmpty()?"":" ("+detail+")"));
-            throw new IllegalStateException("서버 요청에 실패했어요 ("+status+")"+(detail.isEmpty()?"":" · "+detail));
-        } finally {connection.disconnect();}
-    }
-    private File sessionFile() {return new File(context.getFilesDir(),"ios-supabase-session.bin");}
-    private SecretKey key() throws Exception {
-        KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
-        SecretKey existing=(SecretKey)store.getKey(KEY_ALIAS,null);if(existing!=null)return existing;
-        KeyGenerator generator=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
-        generator.init(new KeyGenParameterSpec.Builder(KEY_ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
-        return generator.generateKey();
-    }
-    private void saveSession() throws Exception {
-        JSONObject session=new JSONObject().put("access",accessToken).put("refresh",refreshToken)
-            .put("user",userId).put("email",email).put("expires",expiresAt).put("server",baseUrl);
-        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key());
-        JSONObject sealed=new JSONObject().put("iv",Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP))
-            .put("data",Base64.encodeToString(cipher.doFinal(session.toString().getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP));
-        AtomicFile file=new AtomicFile(sessionFile());FileOutputStream out=file.startWrite();
-        try{out.write(sealed.toString().getBytes(StandardCharsets.UTF_8));file.finishWrite(out);}
-        catch(Exception error){file.failWrite(out);throw error;}
-    }
-    private void restoreSession() {
-        if(!sessionFile().exists())return;
-        try(InputStream in=new java.io.FileInputStream(sessionFile())) {
-            JSONObject sealed=new JSONObject(AppData.read(in));
-            Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(sealed.getString("iv"),Base64.NO_WRAP)));
-            JSONObject session=new JSONObject(new String(cipher.doFinal(Base64.decode(sealed.getString("data"),Base64.NO_WRAP)),StandardCharsets.UTF_8));
-            if (!baseUrl.equals(session.optString("server"))) {clearSession();return;}
-            accessToken=session.optString("access");refreshToken=session.optString("refresh");
-            userId=session.optString("user");email=session.optString("email");expiresAt=session.optLong("expires");
-        } catch(Exception ignored){clearSession();}
-    }
-    private void clearSession() {
-        accessToken="";refreshToken="";userId="";email="";expiresAt=0;profile=null;
-        sessionFile().delete();
-    }
+ private static final String SESSION="ios-supabase-session.bin",FLOW="account-pkce-flow.bin";
+ private final SessionVault vault;
+ private final String baseUrl=BuildConfig.SUPABASE_URL.replaceAll("/+$",""),publishableKey=BuildConfig.SUPABASE_PUBLISHABLE_KEY;
+ private volatile String accessToken="",refreshToken="",userId="",email="";private volatile long expiresAt,epoch;private volatile boolean recovery;
+ private volatile JSONObject profile,details;private volatile JSONArray policies;private volatile boolean policiesVerified;private volatile Runnable clearedListener;
+ SupabaseApi(Context c){
+  vault=new SessionVault(c);try{policies=new JSONArray(CampusData.read(c,"account-policies.json"));}catch(Exception ignored){policies=new JSONArray();}
+  JSONObject s=vault.read(SESSION);if(s!=null&&baseUrl.equals(s.optString("server"))){accessToken=s.optString("access");refreshToken=s.optString("refresh");userId=s.optString("user");email=s.optString("email");expiresAt=s.optLong("expires");recovery=s.optBoolean("recovery");}
+ }
+ boolean configured(){return baseUrl.startsWith("https://")&&!publishableKey.isEmpty();}
+ boolean signedIn(){return !refreshToken.isEmpty()&&!userId.isEmpty();}
+ boolean ready(){return signedIn()&&!recovery&&details!=null&&details.optBoolean("ready");}
+ boolean recoveryRequired(){return recovery&&signedIn();}
+ long epoch(){return epoch;}String userId(){return userId;}String email(){return email;}
+ JSONObject profile(){return profile;}JSONObject details(){return details;}
+ JSONArray policies(){return policies;}boolean policiesVerified(){return policiesVerified;}
+ void listen(Runnable r){clearedListener=r;}void unlisten(Runnable r){if(clearedListener==r)clearedListener=null;}
+ synchronized void prepare()throws Exception{if(signedIn()){refreshIfNeeded();if(!recovery)loadAccount();}}
+ synchronized void loadAccount()throws Exception{
+  Object p=rpc("community_ensure_profile",new JSONObject());if(p instanceof JSONObject)profile=(JSONObject)p;
+  Object d=rpc("account_me",new JSONObject());if(!(d instanceof JSONObject))throw new IllegalStateException("계정 설정을 확인하지 못했어요.");details=(JSONObject)d;
+ }
+ synchronized void loadPolicies()throws Exception{
+  policiesVerified=false;JSONArray fresh=array("account_policies",new JSONObject(),false);if(!AuthContract.validPolicies(fresh)){policiesVerified=false;throw new IllegalStateException("약관 원문을 확인하지 못했어요. 다시 불러와 주세요.");}policies=fresh;policiesVerified=true;
+ }
+ synchronized JSONObject versions(String context)throws Exception{
+  if(!policiesVerified)throw new IllegalStateException("최신 약관을 불러와 주세요.");JSONObject v=new JSONObject();
+  for(int i=0;i<policies.length();i++){JSONObject p=policies.getJSONObject(i);if(context.equals(p.optString("context")))v.put(p.getString("kind"),p.getString("version"));}
+  if(v.length()==0)throw new IllegalStateException("약관을 확인해 주세요.");return v;
+ }
+ synchronized boolean signUp(String email,String password)throws Exception{
+  JSONObject f=beginFlow(false);JSONObject r=new JSONObject(request("POST","/auth/v1/signup?redirect_to="+AuthContract.encode(AuthContract.CALLBACK),new JSONObject().put("email",email).put("password",password).put("code_challenge",AuthContract.challenge(f.getString("verifier"))).put("code_challenge_method","s256"),false));
+  if(r.optString("access_token").isEmpty())return false;acceptSession(r);loadAccount();return true;
+ }
+ synchronized void signIn(String email,String password)throws Exception{
+  acceptSession(new JSONObject(request("POST","/auth/v1/token?grant_type=password",new JSONObject().put("email",email).put("password",password),false)));vault.clear(FLOW);recovery=false;persist();loadAccount();
+ }
+ synchronized void resend(String email)throws Exception{
+  JSONObject f=beginFlow(false);request("POST","/auth/v1/resend?redirect_to="+AuthContract.encode(AuthContract.CALLBACK),new JSONObject().put("type","signup").put("email",email).put("code_challenge",AuthContract.challenge(f.getString("verifier"))).put("code_challenge_method","s256"),false);
+ }
+ synchronized void reset(String email)throws Exception{
+  JSONObject f=beginFlow(true);request("POST","/auth/v1/recover?redirect_to="+AuthContract.encode(AuthContract.CALLBACK),new JSONObject().put("email",email).put("code_challenge",AuthContract.challenge(f.getString("verifier"))).put("code_challenge_method","s256"),false);
+ }
+ private JSONObject beginFlow(boolean reset)throws Exception{JSONObject f=new JSONObject().put("verifier",AuthContract.verifier()).put("expires",System.currentTimeMillis()+3600000).put("recovery",reset).put("server",baseUrl);vault.save(FLOW,f);return f;}
+ synchronized JSONObject providers()throws Exception{return new JSONObject(request("GET","/auth/v1/settings",null,false)).optJSONObject("external");}
+ synchronized String startOAuth(String provider,boolean qr)throws Exception{
+  JSONObject enabled=providers();if(enabled==null||!enabled.optBoolean(provider))throw new IllegalStateException("이 로그인 방법은 아직 준비 중이에요.");
+  JSONObject f=beginFlow(false);return AuthContract.oauthUrl(baseUrl,provider,f.getString("verifier"),qr);
+ }
+ synchronized void callback(String uri)throws Exception{
+  JSONObject f=vault.read(FLOW);if(f==null||!baseUrl.equals(f.optString("server")))throw new IllegalStateException("인증을 요청한 기기에서 다시 시도해 주세요.");
+  String code=AuthContract.callbackCode(uri,f.optString("verifier"),f.optLong("expires"),System.currentTimeMillis());
+  acceptSession(new JSONObject(request("POST","/auth/v1/token?grant_type=pkce",new JSONObject().put("auth_code",code).put("code_verifier",f.getString("verifier")),false)));
+  recovery=f.optBoolean("recovery");persist();vault.clear(FLOW);if(!recovery)loadAccount();
+ }
+ synchronized void updatePassword(String password)throws Exception{
+  if(!AuthContract.password(password))throw new IllegalArgumentException("비밀번호를 10자 이상 입력해 주세요.");request("PUT","/auth/v1/user",new JSONObject().put("password",password),true);recovery=false;persist();loadAccount();
+ }
+ synchronized void completeOnboarding(String nickname,boolean adult)throws Exception{
+  if(!adult||!AuthContract.nickname(nickname))throw new IllegalArgumentException("닉네임과 만 19세 이상 확인이 필요해요.");
+  rpc("account_complete_onboarding",CampusData.params("p_nickname",nickname,"p_adult",adult,"p_versions",versions("account")));loadAccount();
+ }
+ synchronized void acceptTransactionPolicies()throws Exception{rpc("account_accept_policies",CampusData.params("p_versions",versions("transaction"),"p_context","transaction"));loadAccount();}
+ synchronized Object rpc(String name,JSONObject body)throws Exception{return rpc(name,body,true);}
+ synchronized Object rpc(String name,JSONObject body,boolean auth)throws Exception{
+  if(!name.matches("(?:community|lf|account|quest)_[a-z_]+"))throw new IllegalArgumentException("Unknown API");
+  return new JSONTokener(request("POST","/rest/v1/rpc/"+name,body,auth)).nextValue();
+ }
+ synchronized JSONArray array(String name,JSONObject body,boolean auth)throws Exception{Object r=rpc(name,body,auth);if(!(r instanceof JSONArray))throw new IllegalStateException("목록 응답을 확인할 수 없어요.");return (JSONArray)r;}
+ synchronized void deleteAccount()throws Exception{rpc("account_delete",CampusData.params("p_confirm","찾아줘 계정 삭제"));clearSession();}
+ synchronized void signOut(){String old=accessToken;clearSession();try{if(!old.isEmpty())raw("POST","/auth/v1/logout",new JSONObject(),old);}catch(Exception ignored){}}
+ private void acceptSession(JSONObject r)throws Exception{
+  JSONObject u=r.optJSONObject("user");if(u==null||!AuthContract.uuid(u.optString("id"))||r.optString("access_token").isEmpty()||r.optString("refresh_token").isEmpty())throw new IllegalStateException("로그인 응답을 확인할 수 없어요.");
+  String next=u.getString("id");if(!next.equals(userId)){epoch++;profile=null;details=null;}
+  accessToken=r.getString("access_token");refreshToken=r.getString("refresh_token");userId=next;email=u.isNull("email")?"":u.optString("email");expiresAt=System.currentTimeMillis()+Math.max(60,r.optLong("expires_in",3600))*1000;persist();
+ }
+ private void persist()throws Exception{vault.save(SESSION,new JSONObject().put("access",accessToken).put("refresh",refreshToken).put("user",userId).put("email",email).put("expires",expiresAt).put("server",baseUrl).put("recovery",recovery));}
+ private void clearSession(){epoch++;accessToken="";refreshToken="";userId="";email="";expiresAt=0;recovery=false;profile=null;details=null;vault.clear(SESSION);vault.clear(FLOW);if(clearedListener!=null)clearedListener.run();}
+ private void refreshIfNeeded()throws Exception{
+  if(refreshToken.isEmpty())throw new IllegalStateException("로그인이 필요해요.");if(!accessToken.isEmpty()&&System.currentTimeMillis()<expiresAt-60000)return;
+  try{acceptSession(new JSONObject(raw("POST","/auth/v1/token?grant_type=refresh_token",new JSONObject().put("refresh_token",refreshToken),"")));}
+  catch(HttpFailure e){if(e.status==400||e.status==401)clearSession();throw e;}
+ }
+ private String request(String method,String path,JSONObject body,boolean auth)throws Exception{
+  if(auth)refreshIfNeeded();try{return raw(method,path,body,auth?accessToken:"");}
+  catch(HttpFailure e){if(auth&&e.status==401){expiresAt=0;refreshIfNeeded();return raw(method,path,body,accessToken);}throw e;}
+ }
+ private String raw(String method,String path,JSONObject body,String bearer)throws Exception{
+  if(!configured())throw new IllegalStateException("서버 연결 설정이 필요해요.");HttpURLConnection c=(HttpURLConnection)new URL(baseUrl+path).openConnection();
+  c.setConnectTimeout(10000);c.setReadTimeout(15000);c.setRequestMethod(method);c.setRequestProperty("apikey",publishableKey);c.setRequestProperty("Accept","application/json");
+  if(!bearer.isEmpty())c.setRequestProperty("Authorization","Bearer "+bearer);
+  try{
+   if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(java.io.OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}}
+   int status=c.getResponseCode();InputStream stream=status>=200&&status<300?c.getInputStream():c.getErrorStream();String response=stream==null?"":AppData.read(stream);if(status>=200&&status<300)return response;
+   JSONObject e;try{e=new JSONObject(response);}catch(Exception ignored){e=new JSONObject();}
+   String code=e.optString("error_code",e.optString("code")),message=e.optString("msg",e.optString("message",e.optString("error_description","서버 요청을 확인해 주세요.")));
+   if(code.equals("invalid_credentials"))message="이메일 또는 비밀번호를 확인해 주세요.";if(code.equals("email_not_confirmed"))message="이메일 인증 후 로그인해 주세요.";if(status==429)message="요청이 많아요. 잠시 후 다시 시도해 주세요.";throw new HttpFailure(status,message);
+  }finally{c.disconnect();}
+ }
+ private static final class HttpFailure extends Exception{final int status;HttpFailure(int status,String message){super(message);this.status=status;}}
 }

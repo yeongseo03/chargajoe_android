@@ -54,3 +54,16 @@ repository. It checks out the SHA in applied.json and captures all six logged-ou
 iOS tabs on a macOS simulator. Product views and the iOS repository are unchanged;
 only temporary debug tab-selection arguments are added. Download the artifact,
 compare it with matched Android renders, and record evidence in design-qa.md.
+
+## User-requested account overlay (2026-11-04)
+
+The user explicitly requested the iOS login/account/quest feature from
+codex/login-ui-kakao-qr (88857c6357154ff52103d38fb1c133fb8e1ef7b8).
+It is a native Java port, not an advance of the overall main baseline.
+sync/account-feature.json pins the source references under upstream-features/account,
+five policy bodies, replacement of community_delete_account with account_delete,
+and 19 account/quest RPCs. check_parity.py verifies both contracts.
+
+Do not remove this implemented behavior merely because the automatically followed
+iOS main still has a demo quest session. Once main includes the feature, reconcile
+the native implementation, then consolidate the marker after the full checks.

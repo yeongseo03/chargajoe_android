@@ -48,6 +48,10 @@ android {
     }
     packaging { jniLibs { useLegacyPackaging = false } }
     signingConfigs {
+        // Optional ignored stable development certificate; CI restores its own Secret.
+        if (rootProject.file('.local/debug.keystore').exists()) {
+            debug { storeFile rootProject.file('.local/debug.keystore') }
+        }
         if (signingStorePath && signingStorePassword && signingKeyAlias && signingKeyPassword) {
             release {
                 storeFile file(signingStorePath)

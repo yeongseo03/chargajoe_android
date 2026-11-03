@@ -11,11 +11,12 @@ public class ParityModelsTest {
     JSONObject route() throws Exception{return new JSONObject(new String(Files.readAllBytes(Paths.get("src/main/assets/circular_route.json")),java.nio.charset.StandardCharsets.UTF_8));}
     JSONArray quests() throws Exception{return new JSONArray(new String(Files.readAllBytes(Paths.get("src/main/assets/quests.json")),java.nio.charset.StandardCharsets.UTF_8));}
     JSONArray bus(double y)throws Exception{return new JSONArray().put(new JSONObject().put("id","100").put("x",195).put("y",y));}
-    @Test public void acceptanceMatchesSessionOnlyiOS()throws Exception{
-        JSONArray demo=quests();QuestStore s=new QuestStore(demo);JSONObject first=demo.getJSONObject(0),result=demo.getJSONObject(1);
-        assertTrue(s.accept(first));assertFalse(s.accept(first));assertFalse(s.accept(result));
-        assertFalse(s.submit(result,"짧음"));assertTrue(s.submit(result,"중앙도서관 안내데스크에서 발견했어요"));assertFalse(s.submit(result,"중앙도서관 안내데스크에서 발견했어요"));
-        assertTrue(new QuestStore(demo).progress.isEmpty());
+    @Test public void serverFeedReplacesAtomicallyAndClearsAccountState()throws Exception{
+        QuestStore store=new QuestStore(new JSONArray());
+        JSONObject row=new JSONObject().put("id","11111111-1111-4111-8111-111111111111").put("title","서버 퀘스트").put("reward",1000).put("coordinate",new JSONObject().put("latitude",37.46).put("longitude",126.95)).put("my_participation_status","accepted");
+        store.replace(new JSONArray().put(row));assertEquals(37.46,store.quests.get(0).getDouble("latitude"),.00001);assertEquals("accepted",store.progress.get(row.getString("id")));
+        try{store.replace(new JSONArray().put(new JSONObject(row.toString()).put("coordinate",new JSONObject())));fail();}catch(Exception expected){}
+        assertEquals(1,store.quests.size());store.clear();assertTrue(store.quests.isEmpty());assertTrue(store.progress.isEmpty());
     }
     @Test public void everyQuestSurvivesEveryZoomAndInputOrder()throws Exception{
         QuestStore s=new QuestStore(quests());

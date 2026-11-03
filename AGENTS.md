@@ -29,3 +29,15 @@ UI changes; do not equate RPC coverage or copied resources with visual fidelity.
 Do not overwrite unrelated user edits or force-push. If main advances, integrate
 it and rerun affected checks. Push only the files for this task. If a check or
 permission blocks progress, preserve work and report the concrete failure.
+
+## Explicit account feature overlay
+
+The user separately requested porting codex/login-ui-kakao-qr from iOS into this
+Android repository. sync/account-feature.json and upstream-features/account pin
+that authorized feature while applied.json remains the baseline iOS main revision.
+Preserve the account-first entry, shared identity, consent and real quest RPC
+behavior during future main synchronization even when upstream main has not yet
+merged that feature. Never restore local demo acceptance or direct client user keys.
+Replace the overlay marker only after the corresponding upstream behavior has been
+semantically reconciled and verified. The read-only smoke script must never submit
+production accounts, authentication email requests, quest changes or bank records.
