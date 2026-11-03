@@ -28,3 +28,7 @@ Baseline: myunlee133-beep/charg_a_joe_app main 4ea2e739522bdb434859b2720e772e4e9
 - 16KB device runtime not exercised; static arm64 alignment passed
 - Native Android and SwiftUI UI use platform rendering; pixel identity is not certified
 - Release signing/Play publishing remain separate
+
+## Map connection follow-up
+
+Fresh authentication returned HTTP 401 with AccessDeniedError: android keyhash mismatched. The current debug certificate hash is LmzQvCVOO95bh3xBPCPA591gNIA= for package org.chargajoe.chajajwo, using the iOS Kakao native app key ending ef5f. Register that hash under this same Kakao app. The Android fallback now provides a retry action that recreates the map view and ignores obsolete lifecycle callbacks. Registration is an external console setting and remains pending until a successful authentication/rendering check.

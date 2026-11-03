@@ -23,7 +23,7 @@ import org.json.*;
 
 final class HomeMap implements LocationListener,SensorEventListener {
     final MainActivity a;final FrameLayout view,mapBox;final LinearLayout top,sheet,filters,results;
-    private final MapView mapView;private KakaoMap map;private LabelLayer layer;
+    private MapView mapView;private KakaoMap map;private LabelLayer layer;private View fallbackView;
     private final Map<String,Label> markers=new HashMap<>(),vehicles=new HashMap<>();
     private final Map<String,JSONObject> records=new HashMap<>();
     private final Map<String,List<JSONObject>> questGroups=new HashMap<>();
@@ -35,11 +35,11 @@ final class HomeMap implements LocationListener,SensorEventListener {
     private final ExecutorService shuttleNetwork=Executors.newSingleThreadExecutor();
     private final LocationManager locations;private final SensorManager sensors;
     private CircularTracker tracker;private boolean active,requesting,loadedMap,moving,requestedPermission,pendingFocus;
-    private int generation,detent=0,questMode;private boolean highReward;
+    private int generation,mapGeneration,detent=0,questMode;private boolean highReward;
     int filter;boolean lostOnly;String selectedId="";private String selectedKind="",status="실시간 위치 확인 중",query="";
     private JSONObject selected;private AppData.Place food;
     private Location location;private Double heading;private long queriedAt;private TextView shuttleText;
-    private final Button locate;
+    private final Button locate;private final LinearLayout zoomControls;
     HomeMap(MainActivity a){
         this.a=a;view=new FrameLayout(a);view.setBackgroundColor(UiActivity.BG);mapBox=new FrameLayout(a);view.addView(mapBox,new FrameLayout.LayoutParams(-1,-1));
         locations=(LocationManager)a.getSystemService(Context.LOCATION_SERVICE);sensors=(SensorManager)a.getSystemService(Context.SENSOR_SERVICE);
@@ -61,8 +61,8 @@ final class HomeMap implements LocationListener,SensorEventListener {
         view.addView(sheet,new FrameLayout.LayoutParams(-1,a.dp(94),Gravity.BOTTOM));
         locate=a.button("◎",UiActivity.WHITE,UiActivity.TEAL,this::locate);locate.setContentDescription("현재 위치로 이동");
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(a.dp(48),a.dp(48),Gravity.RIGHT|Gravity.BOTTOM);lp.setMargins(0,0,a.dp(14),a.dp(110));view.addView(locate,lp);
-        LinearLayout zoom=a.column();zoom.addView(a.button("+",UiActivity.WHITE,UiActivity.INK,()->zoom(1)));zoom.addView(a.button("−",UiActivity.WHITE,UiActivity.INK,()->zoom(-1)));
-        FrameLayout.LayoutParams zp=new FrameLayout.LayoutParams(a.dp(48),-2,Gravity.RIGHT|Gravity.TOP);zp.setMargins(0,a.dp(180),a.dp(14),0);view.addView(zoom,zp);
+        zoomControls=a.column();zoomControls.addView(a.button("+",UiActivity.WHITE,UiActivity.INK,()->zoom(1)));zoomControls.addView(a.button("−",UiActivity.WHITE,UiActivity.INK,()->zoom(-1)));
+        FrameLayout.LayoutParams zp=new FrameLayout.LayoutParams(a.dp(48),-2,Gravity.RIGHT|Gravity.TOP);zp.setMargins(0,a.dp(180),a.dp(14),0);view.addView(zoomControls,zp);
         renderFilters();renderSheet();
     }
     void renderFilters(){
@@ -71,28 +71,41 @@ final class HomeMap implements LocationListener,SensorEventListener {
         });
     }
     void ensureMap(){
-        if(loadedMap)return;loadedMap=true;
+        if(loadedMap)return;loadedMap=true;final int attempt=++mapGeneration;
         mapView.start(new MapLifeCycleCallback(){
-            public void onMapDestroy(){map=null;layer=null;markers.clear();vehicles.clear();}
-            public void onMapError(Exception e){android.util.Log.w("CampusMap","Map initialization failed",e);a.runOnUiThread(()->fallback());}
+            public void onMapDestroy(){if(attempt!=mapGeneration)return;map=null;layer=null;markers.clear();vehicles.clear();}
+            public void onMapError(Exception e){android.util.Log.w("CampusMap","Map initialization failed",e);a.runOnUiThread(()->{if(attempt==mapGeneration&&!a.isDestroyed())fallback();});}
         },new KakaoMapReadyCallback(){
-            public void onMapReady(KakaoMap ready){map=ready;layer=map.getLabelManager().addLayer(LabelLayerOptions.from("campus").setCompetitionType(CompetitionType.None).setZOrder(100));
+            public void onMapReady(KakaoMap ready){if(attempt!=mapGeneration||a.isDestroyed())return;map=ready;layer=map.getLabelManager().addLayer(LabelLayerOptions.from("campus").setCompetitionType(CompetitionType.None).setZOrder(100));
                 map.setOnLabelClickListener((m,l,label)->{Object tag=label.getTag();if(tag instanceof String)a.runOnUiThread(()->select((String)tag));return true;});
                 map.setOnCameraMoveStartListener((m,g)->moving=true);
                 map.setOnCameraMoveEndListener((m,p,g)->a.runOnUiThread(()->{moving=false;refreshMarkers();}));
-                a.runOnUiThread(()->{drawRoute();refreshMarkers();updateUser();positionControls();});
+                a.runOnUiThread(()->{if(attempt!=mapGeneration||a.isDestroyed())return;clearFallback();zoomControls.setVisibility(View.VISIBLE);locate.setVisibility(View.VISIBLE);drawRoute();refreshMarkers();updateUser();positionControls();});
             }
             public LatLng getPosition(){return LatLng.from(37.45925,126.9506);}
             public int getZoomLevel(){return 15;}
         });
         mapView.setFinishManually(true);
     }
+    void clearFallback(){if(fallbackView!=null){mapBox.removeView(fallbackView);fallbackView=null;}}
+    void retryMap(){
+        ++mapGeneration;loadedMap=false;map=null;layer=null;routeLine=null;user=null;moving=false;
+        markers.clear();vehicles.clear();markerSizes.clear();connectors.clear();lines.invalidate();
+        MapView previous=mapView;previous.finish();mapBox.removeView(previous);
+        mapView=new MapView(a);mapBox.addView(mapView,0,new FrameLayout.LayoutParams(-1,-1));
+        clearFallback();
+        LinearLayout loading=a.page();a.note(loading,"지도를 다시 연결하고 있어요…");fallbackView=loading;
+        FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(-1,-1);fp.topMargin=a.dp(170);fp.bottomMargin=a.dp(100);mapBox.addView(fallbackView,fp);
+        ensureMap();if(active)mapView.resume();
+    }
     void fallback(){
-        LinearLayout c=a.page();a.note(c,"지도를 불러오지 못했어요. 아래 장소 목록은 계속 이용할 수 있어요.");
+        clearFallback();zoomControls.setVisibility(View.GONE);locate.setVisibility(View.GONE);
+        LinearLayout c=a.page();a.note(c,"현재 지도 연결에 문제가 있어요. 다시 시도하거나 아래 장소 목록을 이용해주세요.");
+        a.action(c,"지도 다시 불러오기",this::retryMap);
         for(AppData.Place p:a.dining.places)a.action(c,p.name,()->a.restaurants().detail(p));
         for(JSONObject q:a.campus.quests.quests)a.action(c,q.optString("title"),()->a.quests.detail(q));
         a.action(c,"공식 분실물센터 안내",()->a.showTab("lostFound"));
-        FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(-1,-1);fp.topMargin=a.dp(170);fp.bottomMargin=a.dp(100);mapBox.addView(a.scroll(c),fp);
+        FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(-1,-1);fp.topMargin=a.dp(170);fp.bottomMargin=a.dp(100);fallbackView=a.scroll(c);mapBox.addView(fallbackView,fp);
     }
     Bitmap icon(String value,int color){
         String key=value+color;Bitmap cached=icons.get(key);if(cached!=null)return cached;
@@ -230,7 +243,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
         active=false;generation++;requesting=false;pendingFocus=false;clock.removeCallbacksAndMessages(null);locations.removeUpdates(this);sensors.unregisterListener(this);location=null;heading=null;
         if(user!=null){user.remove();user=null;}if(tracker!=null)tracker.clear();for(Label l:vehicles.values())l.remove();vehicles.clear();if(loadedMap)mapView.pause();
     }
-    void destroy(){stop();shuttleNetwork.shutdownNow();mapView.finish();}
+    void destroy(){stop();++mapGeneration;shuttleNetwork.shutdownNow();mapView.finish();}
     boolean trackShuttle(){return active&&!lostOnly&&(filter==0||filter==4)&&tracker!=null;}
     void restartShuttle(){clock.removeCallbacks(poll);generation++;requesting=false;if(tracker!=null)tracker.clear();for(Label label:vehicles.values())label.remove();vehicles.clear();if(trackShuttle())clock.post(poll);}
     private final Runnable poll=new Runnable(){public void run(){if(!trackShuttle())return;fetchShuttle();clock.postDelayed(this,5000);}};
