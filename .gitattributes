@@ -1,3 +1,7 @@
-* text=auto
+*.py text eol=lf
+*.yml text eol=lf
+*.gradle text eol=lf
 gradlew text eol=lf
-*.bat text eol=crlf
+# Preserve canonical imported bytes and the corresponding hashes on every OS.
+upstream/** -text
+app/src/main/assets/** -text

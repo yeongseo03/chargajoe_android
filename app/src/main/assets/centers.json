@@ -1,0 +1,28 @@
+[
+  {
+    "id": "snu101",
+    "name": "서울대학교 분실물센터",
+    "building": "101동 아시아연구소",
+    "room": "1층 캠퍼스안전반",
+    "phone": "02-880-8114",
+    "weekday_hours": "평일 09:00~18:00",
+    "weekend_holiday_note": "토·일요일 및 공휴일 분실물 접수·수령 운영은 사전 전화 확인",
+    "custody_note": "공식 분실물센터. 캠퍼스안전반 당직은 24시간 운영하지만 분실물센터 수령 시간과 다릅니다.",
+    "source_url": "https://sees.snu.ac.kr/community/notice?bbsidx=17914&md=v",
+    "checked_on": "2026-10-28",
+    "latitude": 37.46328,
+    "longitude": 126.95015
+  },
+  {
+    "id": "snu67",
+    "name": "두레문예관 학생지원센터 임시 보관처",
+    "building": "67동 두레문예관",
+    "room": "201호 학생지원센터",
+    "weekend_holiday_note": "운영시간·휴무일 공식 확인 불가: 방문 전 담당 부서에 확인",
+    "custody_note": "67동 내 습득물만 2영업일 임시 보관하고 101동 분실물센터로 이관합니다.",
+    "source_url": "https://student.snu.ac.kr/%EC%86%8C%EC%8B%9D%C2%B7%EC%95%8C%EB%A6%BC/%EA%B3%B5%EC%A7%80%EC%82%AC%ED%95%AD/?mod=document&pageid=10&uid=153",
+    "checked_on": "2026-10-28",
+    "latitude": 37.46353,
+    "longitude": 126.94973
+  }
+]

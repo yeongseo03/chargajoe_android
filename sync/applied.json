@@ -1,0 +1,14 @@
+{
+  "ios_commit": "4ea2e739522bdb434859b2720e772e4e9980e4a8",
+  "features": {
+    "home": "app/src/main/java/org/chargajoe/chajajwo/HomeMap.java",
+    "quests": "app/src/main/java/org/chargajoe/chajajwo/QuestScreen.java",
+    "dining": "app/src/main/java/org/chargajoe/chajajwo/DiningScreen.java",
+    "lostFound": "app/src/main/java/org/chargajoe/chajajwo/LostFoundScreen.java",
+    "community": "app/src/main/java/org/chargajoe/chajajwo/CommunityScreen.java",
+    "account": "app/src/main/java/org/chargajoe/chajajwo/MainActivity.java",
+    "shuttle": "app/src/main/java/org/chargajoe/chajajwo/CircularTracker.java",
+    "mapLayout": "app/src/main/java/org/chargajoe/chajajwo/MapMarkerLayout.java",
+    "auth": "app/src/main/java/org/chargajoe/chajajwo/SupabaseApi.java"
+  }
+}

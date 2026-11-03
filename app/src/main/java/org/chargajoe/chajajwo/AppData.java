@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 final class AppData {
     static final String[] KINDS = {"지갑", "전자기기", "학생증", "우산", "의류", "가방", "기타"};
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
-    static final String ENDPOINT = "https://chajajwo-web-mu.vercel.app/api/meals";
+    static final String ENDPOINT = BuildConfig.MEALS_ENDPOINT;
     final Context context;
     final List<Place> places = new ArrayList<>();
     final List<Item> items = new ArrayList<>();
@@ -38,6 +38,7 @@ final class AppData {
     final List<Claim> claims = new ArrayList<>();
     final Set<String> claimed = new HashSet<>();
     JSONObject dining = new JSONObject();
+    final Map<String,List<JSONObject>> menuIndex=new HashMap<>();
 
     static final class Place {
         String id, type, name, building, storage;
@@ -77,11 +78,16 @@ final class AppData {
     AppData(Context context) {
         this.context=context.getApplicationContext();
         try (InputStream in=context.getAssets().open("meals.json")) { dining=validDining(new JSONObject(read(in))); } catch(Exception ignored) {}
+        buildPlaces();
         try (InputStream in=context.openFileInput("meals-cache.json")) {
             JSONObject cached=validDining(new JSONObject(read(in)));
             if (cached.optString("generatedAt").compareTo(dining.optString("generatedAt"))>0) dining=cached;
         } catch(Exception ignored) {}
-        buildPlaces(); loadLocal();
+        indexMenus();
+    }
+    void indexMenus(){
+        menuIndex.clear();JSONArray menus=dining.optJSONArray("menus");
+        if(menus!=null)for(int i=0;i<menus.length();i++){JSONObject m=menus.optJSONObject(i);if(m!=null)menuIndex.computeIfAbsent(m.optString("building"),k->new ArrayList<>()).add(m);}
     }
     static String read(InputStream in) throws Exception {
         ByteArrayOutputStream out=new ByteArrayOutputStream(); byte[] b=new byte[8192]; int n;
@@ -94,7 +100,17 @@ final class AppData {
     void updateDining(JSONObject fresh) {
         fresh=validDining(fresh);
         if (fresh.length()==0 || fresh.optString("generatedAt").compareTo(dining.optString("generatedAt"))<0) return;
-        dining=fresh;
+        try {
+            JSONArray dates=dining.optJSONArray("dates"),newDates=fresh.optJSONArray("dates");
+            if(dates!=null&&newDates!=null&&newDates.length()<dates.length()){
+                Set<String> replaced=new HashSet<>();for(int i=0;i<newDates.length();i++)replaced.add(newDates.optString(i));
+                JSONArray merged=new JSONArray(),old=dining.optJSONArray("menus"),current=fresh.optJSONArray("menus");
+                for(int i=0;i<old.length();i++){JSONObject m=old.optJSONObject(i);if(m.isNull("date")||!replaced.contains(m.optString("date")))merged.put(m);}
+                for(int i=0;i<current.length();i++)merged.put(current.optJSONObject(i));
+                fresh.put("dates",dates).put("menus",merged);
+            }
+        }catch(Exception ignored){}
+        dining=fresh;indexMenus();
         try { AtomicFile file=new AtomicFile(new File(context.getFilesDir(),"meals-cache.json"));
             java.io.FileOutputStream out=file.startWrite();
             try { out.write(fresh.toString().getBytes(StandardCharsets.UTF_8)); file.finishWrite(out); }
@@ -115,12 +131,7 @@ final class AppData {
             if(b.equals("75-1동")) name="75-1 식당가";
             places.add(new Place("meal-"+b,"food",name,first.optDouble("latitude"),first.optDouble("longitude"),b,""));
         }
-        // 체험 항목은 실제 보관처로 오인되지 않도록 가상 거점으로 표시한다.
-        places.add(new Place("hub1","hub","체험 거점 A",37.4617,126.9520,"","실제 보관처가 아닙니다"));
-        places.add(new Place("hub2","hub","체험 거점 B",37.4659,126.9489,"","실제 보관처가 아닙니다"));
-        places.add(new Place("hub3","hub","체험 거점 C",37.4495,126.9512,"","실제 보관처가 아닙니다"));
-        // 미검증 정류장과 임의 도착분을 지도에 노출하지 않는다.
-        places.add(new Place("s1","stop","정문 셔틀 안내",37.4664,126.9481,"",""));
+
     }
     Place place(String id) { for(Place p:places) if(p.id.equals(id)) return p; return places.isEmpty()?null:places.get(0); }
     List<Place> hubs() { List<Place> r=new ArrayList<>(); for(Place p:places) if(p.type.equals("hub")) r.add(p); return r; }
@@ -151,9 +162,9 @@ final class AppData {
     }
     void eraseAll() { items.clear(); lost.clear(); claims.clear(); claimed.clear(); save(); }
     List<JSONObject> menus(Place p,LocalDate date,String meal,boolean court) {
-        List<JSONObject> result=new ArrayList<>(); Set<String> seen=new HashSet<>(); JSONArray a=dining.optJSONArray("menus");
-        if(a==null || p==null) return result;
-        for(int n=0;n<a.length();n++) { JSONObject m=a.optJSONObject(n); if(m==null || !p.building.equals(m.optString("building")) || !date.toString().equals(m.optString("date"))) continue;
+        List<JSONObject> result=new ArrayList<>(); Set<String> seen=new HashSet<>();
+        if(p==null) return result;
+        for(JSONObject m:menuIndex.getOrDefault(p.building,Collections.emptyList())) { if((!m.isNull("date") && !m.optString("date").isEmpty() && !date.toString().equals(m.optString("date")))) continue;
             String unit=m.optString("unit"); boolean isCourt=isFoodCourt(unit); if(isCourt!=court || (!court && !meal.equals(m.optString("meal")))) continue;
             String key=unit+"|"+m.optString("name")+"|"+m.optInt("priceWon"); if(seen.add(key)) result.add(m);
         } return result;
@@ -167,9 +178,9 @@ final class AppData {
         if(rs!=null) for(int i=0;i<rs.length();i++) {
             JSONObject r=rs.optJSONObject(i);if(r==null||!p.building.equals(r.optString("building"))||court!=null&&isFoodCourt(r.optString("unit"))!=court)continue;
             String schedule=day.getDayOfWeek()==DayOfWeek.SUNDAY?r.optString("holidayHours"):day.getDayOfWeek()==DayOfWeek.SATURDAY?r.optString("saturdayHours"):r.optString("weekdayHours");
-            closed|=schedule.contains("휴관");Matcher m=time.matcher(schedule);
+            closed|=schedule.contains("휴관");Matcher m=time.matcher(schedule.replaceAll("\\([^)]*\\)"," "));
             while(m.find()){anyRange=true;int start=Integer.parseInt(m.group(1));if(meal!=null && ((meal.equals("BREAKFAST")&&start>=10)||(meal.equals("LUNCH")&&(start<10||start>=16))||(meal.equals("DINNER")&&start<16)))continue;
-                ranges.add(String.format("%02d:%s–%02d:%s",start,m.group(2),Integer.parseInt(m.group(3)),m.group(4)));}
+                ranges.add(String.format(java.util.Locale.KOREAN,"%02d:%s–%02d:%s",start,m.group(2),Integer.parseInt(m.group(3)),m.group(4)));}
         }
         if(!ranges.isEmpty())return String.join(" · ",ranges);
         if(meal!=null && anyRange)return "운영 없음";

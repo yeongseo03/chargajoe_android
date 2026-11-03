@@ -7,6 +7,7 @@ import android.util.AtomicFile;
 import android.util.Base64;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -20,7 +21,7 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** Existing findajwo Supabase project. All methods that access the network run on a worker thread. */
+/** Shared iOS Supabase project, RPC-only data access. All methods that access the network run on a worker thread. */
 final class SupabaseApi {
     private static final String KEY_ALIAS="chajajwo_supabase_session";
     private final Context context;
@@ -43,47 +44,42 @@ final class SupabaseApi {
         JSONObject body=new JSONObject().put("email",email).put("password",password);
         JSONObject response=new JSONObject(request("POST","/auth/v1/signup",body,false));
         if(!response.optString("access_token").isEmpty()) {
-            acceptSession(response,email); return true;
+            acceptSession(response,email); ensureProfile(); return true;
         }
         return false; // Email confirmation is required.
     }
     synchronized void signIn(String email,String password) throws Exception {
         JSONObject body=new JSONObject().put("email",email).put("password",password);
         acceptSession(new JSONObject(request("POST","/auth/v1/token?grant_type=password",body,false)),email);
+        ensureProfile();
     }
     synchronized void signOut() {
         try {if(!accessToken.isEmpty())request("POST","/auth/v1/logout",new JSONObject(),true);} catch(Exception ignored) {}
         clearSession();
     }
-    synchronized JSONArray listPublicItems() throws Exception {
-        return new JSONArray(request("GET","/rest/v1/found_items?select=id,title,category,description,found_at,place,status,organizations(name)&visibility=eq.public&status=eq.%EB%B3%B4%EA%B4%80%20%EC%A4%91&order=found_at.desc",null,false));
+    private volatile JSONObject profile;
+    JSONObject profile() { return profile; }
+    synchronized void prepare() throws Exception {
+        if (signedIn()) { refreshIfNeeded(); ensureProfile(); }
     }
-    synchronized JSONArray listMyCases() throws Exception {
-        return new JSONArray(request("GET","/rest/v1/lost_cases?select=id,title,category,last_seen_at,last_seen_place,description,status,created_at&user_id=eq."+userId+"&order=created_at.desc",null,true));
+    private void ensureProfile() throws Exception {
+        Object result = rpc("community_ensure_profile", new JSONObject(), true);
+        if (result instanceof JSONObject) profile=(JSONObject)result;
     }
-    synchronized JSONArray listMyClaims() throws Exception {
-        return new JSONArray(request("GET","/rest/v1/claims?select=id,item_id,message,status,created_at,found_items(title)&user_id=eq."+userId+"&order=created_at.desc",null,true));
+    synchronized Object rpc(String name, JSONObject body) throws Exception { return rpc(name,body,true); }
+    synchronized Object rpc(String name, JSONObject body, boolean authenticated) throws Exception {
+        if (!name.matches("(?:community|lf)_[a-z_]+")) throw new IllegalArgumentException("Unknown API");
+        return new JSONTokener(request("POST","/rest/v1/rpc/"+name,body,authenticated)).nextValue();
     }
-    synchronized void createCase(String kind,String place,LocalDate date,String description) throws Exception {
-        JSONObject body=new JSONObject().put("user_id",userId).put("case_type","탐색")
-            .put("title",kind+" 분실").put("category",category(kind))
-            .put("last_seen_at",date.toString()).put("last_seen_place",place)
-            .put("description",description);
-        request("POST","/rest/v1/lost_cases",body,true);
-    }
-    synchronized void createClaim(String itemId,String message) throws Exception {
-        JSONObject body=new JSONObject().put("user_id",userId).put("item_id",itemId).put("message",message);
-        request("POST","/rest/v1/claims",body,true);
+    synchronized JSONArray array(String name, JSONObject body, boolean authenticated) throws Exception {
+        Object result=rpc(name,body,authenticated);
+        if (!(result instanceof JSONArray)) throw new IllegalStateException("목록 응답을 확인할 수 없어요");
+        return (JSONArray)result;
     }
     synchronized void deleteAccount() throws Exception {
-        request("POST","/rest/v1/rpc/delete_my_account",new JSONObject(),true);
+        Object ok=rpc("community_delete_account",new JSONObject().put("p_confirm","사랑방 계정 삭제"));
+        if (!Boolean.TRUE.equals(ok)) throw new IllegalStateException("계정 삭제를 완료하지 못했어요");
         clearSession();
-    }
-    private static String category(String kind) {
-        if(kind.equals("전자기기"))return "전자기기";
-        if(kind.equals("지갑")||kind.equals("가방"))return "지갑·가방";
-        if(kind.equals("의류"))return "의류·소품";
-        return "기타";
     }
     private void acceptSession(JSONObject response,String fallbackEmail) throws Exception {
         String access=response.optString("access_token"),refresh=response.optString("refresh_token");
@@ -126,7 +122,7 @@ final class SupabaseApi {
             throw new IllegalStateException("서버 요청에 실패했어요 ("+status+")"+(detail.isEmpty()?"":" · "+detail));
         } finally {connection.disconnect();}
     }
-    private File sessionFile() {return new File(context.getFilesDir(),"supabase-session.bin");}
+    private File sessionFile() {return new File(context.getFilesDir(),"ios-supabase-session.bin");}
     private SecretKey key() throws Exception {
         KeyStore store=KeyStore.getInstance("AndroidKeyStore");store.load(null);
         SecretKey existing=(SecretKey)store.getKey(KEY_ALIAS,null);if(existing!=null)return existing;
@@ -137,7 +133,7 @@ final class SupabaseApi {
     }
     private void saveSession() throws Exception {
         JSONObject session=new JSONObject().put("access",accessToken).put("refresh",refreshToken)
-            .put("user",userId).put("email",email).put("expires",expiresAt);
+            .put("user",userId).put("email",email).put("expires",expiresAt).put("server",baseUrl);
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key());
         JSONObject sealed=new JSONObject().put("iv",Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP))
             .put("data",Base64.encodeToString(cipher.doFinal(session.toString().getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP));
@@ -152,12 +148,13 @@ final class SupabaseApi {
             Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(sealed.getString("iv"),Base64.NO_WRAP)));
             JSONObject session=new JSONObject(new String(cipher.doFinal(Base64.decode(sealed.getString("data"),Base64.NO_WRAP)),StandardCharsets.UTF_8));
+            if (!baseUrl.equals(session.optString("server"))) {clearSession();return;}
             accessToken=session.optString("access");refreshToken=session.optString("refresh");
             userId=session.optString("user");email=session.optString("email");expiresAt=session.optLong("expires");
         } catch(Exception ignored){clearSession();}
     }
     private void clearSession() {
-        accessToken="";refreshToken="";userId="";email="";expiresAt=0;
+        accessToken="";refreshToken="";userId="";email="";expiresAt=0;profile=null;
         sessionFile().delete();
     }
 }
