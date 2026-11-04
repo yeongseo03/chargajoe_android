@@ -13,9 +13,9 @@ import org.json.*;
 final class DiningScreen {
     final MainActivity a;final LinearLayout view,controls,list;LocalDate date=LocalDate.now(AppData.SEOUL);
     int meal=1,price;boolean onlyOpen,onlyFavorites;String query="";
-    final Set<String> favorites;final EditText search;final android.icu.text.RuleBasedCollator names=(android.icu.text.RuleBasedCollator)android.icu.text.Collator.getInstance(Locale.KOREAN);
+    final String favoriteKey;final Set<String> favorites;final EditText search;final android.icu.text.RuleBasedCollator names=(android.icu.text.RuleBasedCollator)android.icu.text.Collator.getInstance(Locale.KOREAN);
     DiningScreen(MainActivity a){
-        this.a=a;names.setNumericCollation(true);favorites=new HashSet<>(Arrays.asList(a.getPreferences(0).getString("cj_favorite_restaurants","").split("\\|")));
+        this.a=a;names.setNumericCollation(true);favoriteKey="cj_favorite_restaurants_"+a.service.userId();favorites=new HashSet<>(Arrays.asList(a.getPreferences(0).getString(favoriteKey,"").split("\\|")));
         view=a.column();view.setBackgroundColor(UiActivity.WHITE);Button today=a.button("오늘",0,0xFFC4500F,()->{date=LocalDate.now(AppData.SEOUL);render();});today.setPadding(0,0,0,0);
         a.toolbar(view,"식당",a.iconButton(R.drawable.ic_chevron_left,"지도",UiActivity.TEAL,()->a.showTab("home")),today);
         controls=a.column();controls.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(14));view.addView(controls);
@@ -64,7 +64,8 @@ final class DiningScreen {
             c.setOnClickListener(v->detail(p));
         }if(rows.isEmpty())a.note(list,"조건에 맞는 식당이 없어요. 검색어나 필터를 바꿔보세요.");
     }
-    void toggle(AppData.Place p){if(!favorites.add(p.id))favorites.remove(p.id);a.getPreferences(0).edit().putString("cj_favorite_restaurants",String.join("|",favorites)).apply();renderList();}
+    void toggle(AppData.Place p){if(!favorites.add(p.id))favorites.remove(p.id);a.getPreferences(0).edit().putString(favoriteKey,String.join("|",favorites)).apply();renderList();}
+    void importFavorites(){favorites.addAll(Arrays.asList(a.getPreferences(0).getString("cj_favorite_restaurants","").split("\\|")));favorites.remove("");a.getPreferences(0).edit().putString(favoriteKey,String.join("|",favorites)).remove("cj_favorite_restaurants").apply();renderList();}
     void menu(LinearLayout c,JSONObject m){LinearLayout row=a.row();row.setGravity(Gravity.TOP);row.setPadding(0,a.dp(3),0,a.dp(3));TextView name=a.text(m.optString("name"),15,UiActivity.INK,false);LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(0,-2,1);np.rightMargin=a.dp(12);row.addView(name,np);TextView price=a.text(m.isNull("priceWon")?"가격 미공개":String.format(Locale.KOREA,"%,d원",m.optInt("priceWon")),15,UiActivity.SUB,false);price.setSingleLine(true);price.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));price.setFontFeatureSettings("tnum");row.addView(price,new LinearLayout.LayoutParams(-2,-2));c.addView(row);}
     void detail(AppData.Place p){
         LinearLayout c=a.page();a.note(c,date.toString()+" · "+p.building);for(String[] meal:new String[][]{{"BREAKFAST","아침"},{"LUNCH","점심"},{"DINNER","저녁"}}){

@@ -41,3 +41,12 @@ merged that feature. Never restore local demo acceptance or direct client user k
 Replace the overlay marker only after the corresponding upstream behavior has been
 semantically reconciled and verified. The read-only smoke script must never submit
 production accounts, authentication email requests, quest changes or bank records.
+
+## Explicit personal activity hub (2026-11-05)
+
+The user requested My Info as a personal activity hub. Preserve ActivityHub and
+HubRules, role-separated quests, own lost/found records, sent/received claims,
+own/saved posts, and account-scoped local dining favorites during future syncs.
+Do not replace personal lists with unfiltered public tabs or mix another account's
+favorites. Existing RPC pagination/visibility limits and local-only favorites
+are documented in sync/VERIFICATION.md.

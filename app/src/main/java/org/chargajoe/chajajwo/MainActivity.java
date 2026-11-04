@@ -110,13 +110,31 @@ public final class MainActivity extends UiActivity {
     void requireAccount(Runnable done){if(service.ready())done.run();else auth(done);}
     void drawMe(){
         View previous=pages.remove("me");if(previous!=null)content.removeView(previous);
-        LinearLayout c=page();c.setPadding(dp(20),0,dp(20),dp(24));largeHeader(c,"내 정보",iconButton(R.drawable.ic_zap,"내 퀘스트",TEAL,()->quests.myQuests()));gap(c,24);
-        TextView label=text("찾아줘",12,SUB,false);label.setPadding(dp(20),0,0,dp(6));c.addView(label);LinearLayout links=column();links.setBackground(shape(WHITE,10));
-        listRow(links,"서울대 캠퍼스 지도 · 식단 · 분실물\n· 사랑방",R.drawable.ic_map,INK,null);divider(links,LINE);listRow(links,"내 분실물 신고와 의뢰 관리",R.drawable.ic_package,TEAL,()->showTab("lostFound"));divider(links,LINE);listRow(links,"사랑방 커뮤니티",R.drawable.ic_messages_square,TEAL,()->showTab("community"));c.addView(links);
-        gap(c,18);groupRow(c,"닉네임·계정 관리",R.drawable.ic_circle_user_round,this::accountSettings);groupRow(c,"나의 거래",R.drawable.ic_zap,()->quests.transactions());
-        gap(c,32);TextView guide=text("안내",12,SUB,false);guide.setPadding(dp(20),0,0,dp(6));c.addView(guide);LinearLayout info=column();info.setBackground(shape(WHITE,10));TextView note=text("커뮤니티·분실물·퀘스트를 같은 계정으로 이용합니다. 퀘스트 보상은 이용자끼리 직접 송금해요.",13,SUB,false);note.setPadding(dp(20),dp(6),dp(20),dp(6));info.addView(note);c.addView(info);
+        LinearLayout c=page();c.setPadding(dp(20),0,dp(20),dp(24));
+        largeHeader(c,"내 정보",iconButton(R.drawable.ic_refresh_cw,"내 정보 새로고침",TEAL,this::drawMe));
+        JSONObject profile=service.profile();LinearLayout identity=card(c);
+        section(identity,profile==null?"내 활동 허브":profile.optString("nickname","내 활동 허브"));
+        note(identity,"내가 등록하고 참여한 활동을 한곳에서 확인해요.");
+        section(c,"퀘스트");LinearLayout questsGroup=hubGroup(c);
+        listRow(questsGroup,"등록한 퀘스트",R.drawable.ic_zap,INK,()->activityHub("quest_created"));divider(questsGroup,LINE);
+        listRow(questsGroup,"수락한 퀘스트",R.drawable.ic_clipboard_check,INK,()->activityHub("quest_accepted"));divider(questsGroup,LINE);
+        listRow(questsGroup,"나의 거래",R.drawable.ic_zap,TEAL,()->quests.transactions());
+        section(c,"분실물 · 수령 요청");LinearLayout lostGroup=hubGroup(c);
+        listRow(lostGroup,"분실 신고",R.drawable.ic_search,INK,()->activityHub("lost"));divider(lostGroup,LINE);
+        listRow(lostGroup,"습득 등록",R.drawable.ic_package,INK,()->activityHub("found"));divider(lostGroup,LINE);
+        listRow(lostGroup,"보낸 수령 요청",R.drawable.ic_package,INK,()->activityHub("sent"));divider(lostGroup,LINE);
+        listRow(lostGroup,"받은 수령 요청",R.drawable.ic_inbox,INK,()->activityHub("received"));
+        section(c,"사랑방");LinearLayout postsGroup=hubGroup(c);
+        listRow(postsGroup,"내 글",R.drawable.ic_messages_square,INK,()->activityHub("posts"));divider(postsGroup,LINE);
+        listRow(postsGroup,"저장한 글",R.drawable.ic_clipboard_check,INK,()->activityHub("saved"));
+        section(c,"식당");LinearLayout diningGroup=hubGroup(c);
+        listRow(diningGroup,"즐겨찾기 식당",R.drawable.ic_star,INK,()->activityHub("favorites"));
+        gap(c,24);groupRow(c,"닉네임·계정 관리",R.drawable.ic_circle_user_round,this::accountSettings);
+        note(c,"활동 목록은 열 때마다 최신 정보를 불러와요. 퀘스트 보상은 이용자끼리 직접 송금합니다.");
         View view=scroll(c);content.addView(view,new FrameLayout.LayoutParams(-1,-1));pages.put("me",view);
     }
+    LinearLayout hubGroup(LinearLayout parent){LinearLayout group=column();group.setBackground(shape(WHITE,16));parent.addView(group);return group;}
+    void activityHub(String kind){requireAccount(()->new ActivityHub(this,kind).show());}
     void accountSettings(){
         if(accountDialog!=null)accountDialog.dismiss();
         LinearLayout c=page();

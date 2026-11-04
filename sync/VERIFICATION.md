@@ -1,3 +1,38 @@
+# Personal activity hub — 2026-11-05
+
+My Info groups personal entry points into quests, lost/found and claims,
+community posts, and restaurant favorites. Account settings and transactions
+remain accessible. Function tabs keep their existing public discovery flows.
+
+- Created/accepted quests: quest_feed(p_mine=true), split by is_mine and
+  my_participation_status; use existing quest detail and transaction actions.
+- Own lost/found records: authenticated lf_lost_list/lf_found_list with server
+  mine flag filtering; existing detail and status actions remain available.
+- Sent/received claims: lf_my_claims / lf_my_claims_inbox; incoming pending
+  claims can be confirmed/rejected after a confirmation prompt, then reloaded.
+- Own/saved posts: community_feed with server mine/is_saved flags, explicit
+  60-row pagination and no shared-tab filters. My posts searches each feed page;
+  a sparse page still offers more pages and never claims an exhausted empty list.
+  Existing RPC offset limit (10,000) and visibility rules apply. Deleted/hidden
+  entries not returned by the server are not reconstructed as activity history.
+- Dining favorites are stored per authenticated UUID on this device. An explicit
+  one-time import brings the former device-wide preferences into the chosen
+  account; no automatic assignment or cross-account display. These preferences
+  do not sync to other devices. Existing menu detail and removal are accessible.
+
+Each activity dialog loads fresh data, provides loading/empty/error/retry states,
+and rejects late completions after dialog close/account changes. No fake counts,
+new direct table access, SQL migrations, production writes or Play deployment.
+
+Passed: parity check; 21 unit tests (including ownership/role separation and saved
+post filtering); testDebugUnitTest, assembleDebug, lintDebug, bundleRelease.
+The emulator was launched but remained ADB offline this turn; new native renders,
+claim actions and real-account end-to-end flows could not be visually verified.
+Earlier screenshots below are historical and do not validate this new screen.
+The current iOS snapshot was not changed: this is an explicit Android UI request.
+
+---
+
 # Android email callback correction — 2026-11-04
 
 Live read-only Supabase Auth inspection confirmed a successful signup and resend,
