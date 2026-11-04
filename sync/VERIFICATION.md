@@ -1,3 +1,43 @@
+# Android email callback correction — 2026-11-04
+
+Live read-only Supabase Auth inspection confirmed a successful signup and resend,
+followed by /verify returning OTP expiration / one-time-token-not-found. The
+newly registered account remained unconfirmed. No credentials, auth codes, raw
+links, email addresses or IPs are included in this report; no production account
+was modified. The shared Supabase confirmation email template was updated through
+the dashboard to display {{ .Token }} and keep the original confirmation link;
+the versioned HTML is docs/auth/confirm-signup.html. No SQL or schema change.
+
+The callback parser previously rejected all fragments before inspecting Supabase
+errors, hiding an invalid/expired link behind an invalid-response message. It now
+recognizes the server's duplicated query/fragment errors, displays fixed local
+messages, and permits only an empty fragment or empty sb marker for code callbacks.
+Implicit tokens, unknown fragment fields, duplicate parameters, invalid destinations
+and missing/expired device PKCE verifiers remain rejected. Server descriptions are
+never rendered. Signup/resend copy explains that only the newest email is valid. A native
+confirmation-code screen now posts email/token/type=signup to /auth/v1/verify,
+then uses the existing validated session and onboarding. Codes are masked, not
+saved or autofilled, and cleared on completion and account changes. Login offers
+a confirmation screen for already registered, unconfirmed email accounts. No
+verification request is submitted until the user enters and confirms the code.
+
+Validation: the two new regression tests failed before the fix; all 18 unit tests
+passed afterwards. testDebugUnitTest, assembleDebug, lintDebug, bundleRelease and
+check_parity.py passed. This turn's emulator failed to finish booting (ADB offline,
+then emulator exited), so the changed copy and callback error screen have not been
+visually retested. Earlier screenshots below belong to the initial port, not this
+fix. The repeated fresh-link attempt was also rejected within 16 seconds, so old
+links alone are not established as the cause. Mail tracking/link rewriting is a
+possible cause, not a confirmed finding. Real email code verification and the
+user's complete authenticated workflow still require installing this APK and
+entering a code from a newly requested email. No authentication
+checks were disabled or user manually confirmed.
+
+Official server contract inspected:
+https://github.com/supabase/auth/blob/master/internal/api/verify.go
+
+---
+
 # Account and quest port verification — 2026-11-04
 
 Source feature: myunlee133-beep/charg_a_joe_app codex/login-ui-kakao-qr

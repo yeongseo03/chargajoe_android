@@ -40,6 +40,11 @@ final class SupabaseApi {
   JSONObject f=beginFlow(false);JSONObject r=new JSONObject(request("POST","/auth/v1/signup?redirect_to="+AuthContract.encode(AuthContract.CALLBACK),new JSONObject().put("email",email).put("password",password).put("code_challenge",AuthContract.challenge(f.getString("verifier"))).put("code_challenge_method","s256"),false));
   if(r.optString("access_token").isEmpty())return false;acceptSession(r);loadAccount();return true;
  }
+ synchronized void verifySignup(String email,String token)throws Exception{
+  if(!AuthContract.email(email)||!AuthContract.emailOtp(token))throw new IllegalArgumentException("이메일과 메일에 표시된 인증번호를 확인해 주세요.");
+  acceptSession(new JSONObject(request("POST","/auth/v1/verify",new JSONObject().put("type","signup").put("email",email.trim()).put("token",token),false)));
+  vault.clear(FLOW);recovery=false;persist();loadAccount();
+ }
  synchronized void signIn(String email,String password)throws Exception{
   acceptSession(new JSONObject(request("POST","/auth/v1/token?grant_type=password",new JSONObject().put("email",email).put("password",password),false)));vault.clear(FLOW);recovery=false;persist();loadAccount();
  }
@@ -56,8 +61,8 @@ final class SupabaseApi {
   JSONObject f=beginFlow(false);return AuthContract.oauthUrl(baseUrl,provider,f.getString("verifier"),qr);
  }
  synchronized void callback(String uri)throws Exception{
-  JSONObject f=vault.read(FLOW);if(f==null||!baseUrl.equals(f.optString("server")))throw new IllegalStateException("인증을 요청한 기기에서 다시 시도해 주세요.");
-  String code=AuthContract.callbackCode(uri,f.optString("verifier"),f.optLong("expires"),System.currentTimeMillis());
+  JSONObject f=vault.read(FLOW);boolean local=f!=null&&baseUrl.equals(f.optString("server"));
+  String code=AuthContract.callbackCode(uri,local?f.optString("verifier"):"",local?f.optLong("expires"):0,System.currentTimeMillis());
   acceptSession(new JSONObject(request("POST","/auth/v1/token?grant_type=pkce",new JSONObject().put("auth_code",code).put("code_verifier",f.getString("verifier")),false)));
   recovery=f.optBoolean("recovery");persist();vault.clear(FLOW);if(!recovery)loadAccount();
  }

@@ -11,10 +11,10 @@ import java.util.*;
 /** Native counterpart of AccountLoginView; no tabs or location views exist before readiness. */
 final class AccountScreen {
  static final int GREEN=0xFF356C56,INK=0xFF15201C,MUTED=0xFF63706A,CANVAS=0xFFF5F7F4,FIELD=0xFFF3F6F3,LINE=0xFFCAD2CD;
- final MainActivity a;final FrameLayout view;String mode="login",email="",password="",confirmation="",nickname="",message="";
+ final MainActivity a;final FrameLayout view;String mode="login",email="",password="",confirmation="",nickname="",message="",emailOtp="";
  boolean working,adult;LinearLayout consentContainer;final Set<String> agreed=new HashSet<>();Button primary;EditText emailField,passwordField;final List<View> controls=new ArrayList<>();
  AccountScreen(MainActivity a){this.a=a;view=new FrameLayout(a);}
- void current(){adult=false;agreed.clear();nickname="";message="";email=a.service.signedIn()?a.service.email():"";mode=a.service.recoveryRequired()?"recovery":a.service.signedIn()&&!a.service.ready()?"onboard":"login";password="";confirmation="";render();}
+ void current(){adult=false;agreed.clear();nickname="";message="";email=a.service.signedIn()?a.service.email():"";mode=a.service.recoveryRequired()?"recovery":a.service.signedIn()&&!a.service.ready()?"onboard":"login";password="";confirmation="";emailOtp="";render();}
  void loadPolicies(){a.async(()->{a.service.loadPolicies();return true;},ok->{if(consentContainer!=null){consentContainer.removeAllViews();consents(consentContainer,"account",true,agreed,()->validate());}setWorking();},error->{message=error;render();});}
  void render(){
   controls.clear();consentContainer=null;view.removeAllViews();LinearLayout page=a.column();page.setPadding(a.dp(24),a.dp(30),a.dp(24),a.dp(28));page.setBackgroundColor(CANVAS);
@@ -25,9 +25,12 @@ final class AccountScreen {
   TextView heading=a.text(title,21,INK,true);heading.setContentDescription(title);heading.setGravity(Gravity.CENTER);if(android.os.Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);header.addView(heading);page.addView(header);a.gap(page,28);
   LinearLayout card=a.column();card.setPadding(a.dp(22),a.dp(22),a.dp(22),a.dp(22));GradientDrawable bg=a.shape(UiActivity.WHITE,24);bg.setStroke(a.dp(0.5f),0x70CAD2CD);card.setBackground(bg);page.addView(card);
   if(mode.equals("confirm")){
-   a.note(card,email+"로 인증 안내를 요청했어요. 메일의 링크로 인증한 후 로그인해 주세요.");
-   addPrimary(card,"인증했어요 · 로그인",()->switchMode("login"));
-   link(card,"인증 메일 다시 보내기",()->run(()->{a.service.resend(email);return false;},"인증 안내를 다시 요청했어요. 메일함과 스팸함을 확인해 주세요."));
+   a.note(card,email+"로 인증 안내를 요청했어요. 가장 최근 메일의 인증번호를 입력해 주세요. 링크 인증이 되지 않아도 번호로 인증할 수 있어요.");
+   EditText otp=field(card,"이메일 인증번호","메일에 표시된 숫자",emailOtp,18);otp.setSaveEnabled(false);otp.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);otp.setContentDescription("이메일 인증번호");
+   otp.addTextChangedListener(watch(()->{emailOtp=otp.getText().toString();validate();}));
+   addPrimary(card,"인증번호로 확인",()->{final String code=emailOtp.trim(),address=email;run(()->{a.service.verifySignup(address,code);return true;},"");});
+   link(card,"인증했어요 · 로그인",()->switchMode("login"));
+   link(card,"인증 메일 다시 보내기",()->{emailOtp="";run(()->{a.service.resend(email);return false;},"인증 안내를 다시 요청했어요. 이전 메일 대신 가장 최근에 받은 메일의 인증번호를 입력해 주세요.");});
   }else if(mode.equals("onboard")){
    a.note(card,a.service.email().isEmpty()?"소셜 계정으로 로그인했어요.":a.service.email());
    a.note(card,"커뮤니티와 퀘스트에서 사용할 닉네임을 정해 주세요.");
@@ -54,6 +57,10 @@ final class AccountScreen {
    a.gap(card,16);
    addPrimary(card,mode.equals("signup")?"동의하고 가입하기":mode.equals("reset")?"재설정 메일 받기":mode.equals("recovery")?"비밀번호 변경":"로그인",this::submit);
    if(mode.equals("reset"))link(card,"로그인으로 돌아가기",()->switchMode("login"));
+   if(mode.equals("login"))link(card,"가입 이메일 인증하기",()->{
+    if(!AuthContract.email(email)){message="가입한 이메일을 먼저 입력해 주세요.";render();return;}
+    emailOtp="";mode="confirm";password="";confirmation="";render();
+   });
    if(mode.equals("recovery"))link(card,"취소하고 로그아웃",()->a.async(()->{a.service.signOut();return true;},ok->a.accountChanged()));
   }
   if(mode.equals("login")||mode.equals("signup")){a.gap(page,26);social(page);}
@@ -63,7 +70,7 @@ final class AccountScreen {
   page.addView(policies);TextView direct=a.text("퀘스트 보상은 이용자끼리 직접 송금해요.",12,MUTED,false);direct.setGravity(Gravity.CENTER);page.addView(direct);
   ScrollView scroll=a.scroll(page);scroll.setClipToPadding(false);view.addView(scroll,new FrameLayout.LayoutParams(-1,-1));validate();setWorking();
  }
- void switchMode(String next){if(working)return;mode=next;password="";confirmation="";message="";render();}
+ void switchMode(String next){if(working)return;mode=next;password="";confirmation="";emailOtp="";message="";render();}
  EditText field(LinearLayout p,String label,String hint,String value,int inputType){
   p.addView(a.text(label,12,MUTED,false));a.gap(p,7);EditText e=new EditText(a);e.setSingleLine(true);e.setTextSize(15);e.setTextColor(INK);e.setHintTextColor(MUTED);e.setHint(hint);e.setInputType(inputType);e.setText(value);
   e.setPadding(a.dp(16),0,a.dp(16),0);e.setBackground(a.shape(FIELD,14));e.setSaveEnabled(false);e.setImportantForAutofill(inputType==129?View.IMPORTANT_FOR_AUTOFILL_YES:View.IMPORTANT_FOR_AUTOFILL_AUTO);
@@ -122,7 +129,8 @@ final class AccountScreen {
   if(primary==null)return;boolean enabled=!working;
   if(mode.equals("onboard"))enabled&=AuthContract.nickname(nickname.trim())&&adult&&all("account",agreed);
   else if(mode.equals("recovery"))enabled&=AuthContract.password(password)&&password.equals(confirmation);
-  else if(!mode.equals("confirm"))enabled&=AuthContract.email(email)&&(mode.equals("reset")||!password.isEmpty()&&(!mode.equals("signup")||BuildConfig.ENABLE_SIGNUP&&AuthContract.password(password)&&adult&&all("account",agreed)));
+  else if(mode.equals("confirm"))enabled&=AuthContract.email(email)&&AuthContract.emailOtp(emailOtp.trim());
+  else enabled&=AuthContract.email(email)&&(mode.equals("reset")||!password.isEmpty()&&(!mode.equals("signup")||BuildConfig.ENABLE_SIGNUP&&AuthContract.password(password)&&adult&&all("account",agreed)));
   primary.setEnabled(enabled);primary.setAlpha(enabled?1:.5f);
  }
  void setWorking(){for(View v:controls)v.setEnabled(!working);validate();}
@@ -137,7 +145,7 @@ final class AccountScreen {
   },mode.equals("reset")?"계정이 있다면 재설정 안내를 받을 수 있어요. 메일의 링크를 열어 주세요.":"");
  }
  void run(UiActivity.Job<Boolean> job,String success){
-  working=true;message="";setWorking();a.async(job,active->{working=false;if(active){password="";confirmation="";a.accountChanged();}
+  working=true;message="";setWorking();a.async(job,active->{working=false;if(active){password="";confirmation="";emailOtp="";a.accountChanged();}
    else{if(mode.equals("signup")){mode="confirm";password="";}message=success;render();}},error->{working=false;message=error;render();});
  }
  static TextWatcher watch(Runnable r){return new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){r.run();}public void afterTextChanged(Editable e){}};}
