@@ -1,3 +1,33 @@
+# Requested Android fixes — 2026-11-09
+
+Scope: shuttle visibility/movement, login caption/footer alignment, the app logo,
+and temporarily hiding the community bottom tab. This is an explicit Android
+change, not certification against the actual App Store release UI. That release
+reference remains unconfirmed. The 2026-11-03 result below is historical only.
+
+Native evidence is in sync/screenshots/2026-11-09-fixes/:
+
+- 01-login.png: canonical magnifying-glass logo and centered social captions.
+- 02-login-320dp-font130.png: all three captions align at 320dp width with 130%
+  system text; policy links and the direct-payment note remain within the screen.
+- 03-home-five-tabs.png: original branding, map tiles, vehicle-count entry and
+  five bottom tabs without community. My Info's personal post activity is kept.
+- 04-shuttle-live.png and 05-shuttle-moving.png: front-layer vehicle icons and
+  live operator-coordinate movement; the whole route fits between the header
+  and sheet. The route action precedes the scrollable vehicle summary.
+- 06-shuttle-after-filter-switch.png: vehicle tracking after All/Shuttle changes.
+- 07-system-app-icon.png: the actual installed package's Android system icon.
+- report.json: native flow results, provider-caption bounds and moving IDs.
+
+Environment: API 36, light theme, Korean app copy, 402dp default / font 1.0,
+320dp responsive check / font 1.3. Backend writes and real account flows are not
+submitted. The public operator feed has coarse schematic coordinates; repeated
+positions are intentionally stationary and are not real GPS or arrival estimates.
+No physical Play-installed-device or universal device/theme/font-size coverage
+is claimed. The separate Play listing icon still requires a store listing update.
+
+---
+
 # Native UI comparison — 2026-11-03
 
 Source: iOS main 4ea2e739522bdb434859b2720e772e4e9980e4a8, native-home-preview

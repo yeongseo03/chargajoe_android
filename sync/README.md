@@ -34,7 +34,7 @@ revision implemented in native Android. The two must agree before publication.
 
 ## Automatic execution
 
-A Codex scheduled task checks iOS main hourly and executes the workflow above.
+A Codex scheduled task checks iOS main daily at 15:00 Asia/Seoul and executes the workflow above.
 This is agent-assisted native porting, not a Swift-to-Java transpiler. The computer
 and Codex desktop app must remain running, the project must remain available, and
 GitHub write authentication must work. The schedule belongs to the Codex app and

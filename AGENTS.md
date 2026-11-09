@@ -50,3 +50,16 @@ own/saved posts, and account-scoped local dining favorites during future syncs.
 Do not replace personal lists with unfiltered public tabs or mix another account's
 favorites. Existing RPC pagination/visibility limits and local-only favorites
 are documented in sync/VERIFICATION.md.
+
+## Explicit Android fixes (2026-11-09)
+
+The user temporarily removed the community (사랑방) bottom tab. Preserve the
+five-tab navigation during automatic iOS-main sync; do not restore that tab
+without a new user request. Keep existing personal post activity/account APIs.
+Use the pinned iOS app icon for launcher, splash and in-app branding. Keep the
+centered, equal-width social login captions. Shuttle vehicles use a separate
+front layer and a visible status entry; All/Shuttle filter changes retain the
+same tracking session. A transient request error must not clear still-fresh
+positions, and unchanged operator coordinates must never create fake movement.
+Version code 2 has already been uploaded to Google Play. Reuse the existing local
+upload key for release artifacts; never create another key or commit key material.

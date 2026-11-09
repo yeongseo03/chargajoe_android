@@ -67,7 +67,8 @@ public final class MainActivity extends UiActivity {
         setScreen(root);
         content=new FrameLayout(this);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout nav=row();nav.setBackgroundColor(WHITE);nav.setPadding(0,dp(9),0,dp(5));nav.setElevation(dp(1));root.addView(nav);
-        String[][] destinations={{"home","⌂","홈"},{"quests","ϟ","퀘스트"},{"dining","♨","식당"},{"lostFound","□","분실물"},{"community","☏","사랑방"},{"me","○","내 정보"}};
+        // The user temporarily hid the community tab. Its account/activity APIs remain available.
+        String[][] destinations={{"home","⌂","홈"},{"quests","ϟ","퀘스트"},{"dining","♨","식당"},{"lostFound","□","분실물"},{"me","○","내 정보"}};
         for(String[] entry:destinations){
             Button b=button(entry[2],0,SUB,()->showTab(entry[0]));b.setTextSize(10);b.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);b.setPadding(0,0,0,0);b.setContentDescription(entry[2]);b.setElevation(0);
             int res=entry[0].equals("home")?R.drawable.ic_house:entry[0].equals("quests")?R.drawable.ic_zap:entry[0].equals("dining")?R.drawable.ic_utensils:entry[0].equals("lostFound")?R.drawable.ic_package:entry[0].equals("community")?R.drawable.ic_messages_square:R.drawable.ic_circle_user_round;
@@ -75,7 +76,7 @@ public final class MainActivity extends UiActivity {
             nav.addView(b,new LinearLayout.LayoutParams(0,dp(44),1));tabs.put(entry[0],b);
         }
         home=new HomeMap(this);quests=new QuestScreen(this);lostFound=new LostFoundScreen(this);community=new CommunityScreen(this);
-        pages.put("home",home.view);pages.put("quests",quests.view);pages.put("lostFound",lostFound.view);pages.put("community",community.view);
+        pages.put("home",home.view);pages.put("quests",quests.view);pages.put("lostFound",lostFound.view);
         for(View page:pages.values()){content.addView(page,new FrameLayout.LayoutParams(-1,-1));page.setVisibility(View.GONE);}
         showTab(BuildConfig.DEBUG && getIntent().hasExtra("screen")?getIntent().getStringExtra("screen"):"home");
         quests.refresh(true);refreshDining();

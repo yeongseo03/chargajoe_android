@@ -70,6 +70,10 @@ abstract class UiActivity extends Activity {
     }
     android.graphics.drawable.Drawable icon(int res,int size,int color){Drawable d=getDrawable(res).mutate();d.setTint(color);d.setBounds(0,0,dp(size),dp(size));return d;}
     ImageView image(int res,int size,int color){ImageView v=new ImageView(this);LayerDrawable sized=new LayerDrawable(new Drawable[]{icon(res,size,color)});sized.setLayerSize(0,dp(size),dp(size));sized.setLayerGravity(0,Gravity.CENTER);v.setImageDrawable(sized);v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);return v;}
+    ImageView brandLogo(){
+        ImageView v=new ImageView(this);v.setImageResource(R.drawable.app_logo);v.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        v.setBackground(shape(0xFF008F83,12));v.setClipToOutline(true);v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return v;
+    }
     Button iconButton(int res,String label,int color,Runnable run){Button b=button("",0,color,run);b.setContentDescription(label);b.setPadding(dp(10),dp(10),dp(10),dp(10));b.setCompoundDrawables(icon(res,24,color),null,null,null);return b;}
     void leadingIcon(TextView t,int res,int size,int color){t.setCompoundDrawables(icon(res,size,color),null,null,null);t.setCompoundDrawablePadding(dp(8));}
     void gap(LinearLayout p,int height){p.addView(new View(this),new LinearLayout.LayoutParams(1,dp(height)));}

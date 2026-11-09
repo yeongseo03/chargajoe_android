@@ -19,7 +19,7 @@ final class AccountScreen {
  void render(){
   controls.clear();consentContainer=null;view.removeAllViews();LinearLayout page=a.column();page.setPadding(a.dp(24),a.dp(30),a.dp(24),a.dp(28));page.setBackgroundColor(CANVAS);
   LinearLayout header=a.column();header.setGravity(Gravity.CENTER);LinearLayout brand=a.row();brand.setGravity(Gravity.CENTER);
-  ImageView mark=a.image(R.drawable.ic_account_bolt,23,UiActivity.WHITE);mark.setPadding(a.dp(10),a.dp(10),a.dp(10),a.dp(10));mark.setBackground(a.shape(GREEN,15));mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+  ImageView mark=a.brandLogo();
   brand.addView(mark,new LinearLayout.LayoutParams(a.dp(44),a.dp(44)));TextView name=a.text("찾아줘",27,INK,true);name.setPadding(a.dp(10),0,0,0);brand.addView(name);header.addView(brand);a.gap(header,22);
   String title=mode.equals("signup")?"회원가입":mode.equals("reset")||mode.equals("recovery")?"비밀번호 재설정":mode.equals("onboard")?"처음 만나는 찾아줘":mode.equals("confirm")?"메일함을 확인해 주세요":"로그인";
   TextView heading=a.text(title,21,INK,true);heading.setContentDescription(title);heading.setGravity(Gravity.CENTER);if(android.os.Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);header.addView(heading);page.addView(header);a.gap(page,28);
@@ -66,8 +66,8 @@ final class AccountScreen {
   if(mode.equals("login")||mode.equals("signup")){a.gap(page,26);social(page);}
   if(!message.isEmpty()){a.gap(page,14);TextView error=a.text(message,13,0xFF9D392E,false);error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);page.addView(error);}
   a.gap(page,26);LinearLayout policies=a.row();policies.setGravity(Gravity.CENTER);
-  for(String kind:new String[]{"privacy","terms"}){JSONObject p=findPolicy(kind);if(p!=null){Button read=small(kind.equals("privacy")?"개인정보 처리방침":"이용약관",()->policy(findPolicy(kind)));read.setTextColor(MUTED);policies.addView(read);}}
-  page.addView(policies);TextView direct=a.text("퀘스트 보상은 이용자끼리 직접 송금해요.",12,MUTED,false);direct.setGravity(Gravity.CENTER);page.addView(direct);
+  for(String kind:new String[]{"privacy","terms"}){JSONObject p=findPolicy(kind);if(p!=null){Button read=small(kind.equals("privacy")?"개인정보 처리방침":"이용약관",()->policy(findPolicy(kind)));read.setTextColor(MUTED);read.setMaxLines(2);policies.addView(read,new LinearLayout.LayoutParams(0,-2,1));}}
+  page.addView(policies,new LinearLayout.LayoutParams(-1,-2));TextView direct=a.text("퀘스트 보상은 이용자끼리 직접 송금해요.",12,MUTED,false);direct.setGravity(Gravity.CENTER);direct.setLineSpacing(a.dp(3),1);page.addView(direct,new LinearLayout.LayoutParams(-1,-2));
   ScrollView scroll=a.scroll(page);scroll.setClipToPadding(false);view.addView(scroll,new FrameLayout.LayoutParams(-1,-1));validate();setWorking();
  }
  void switchMode(String next){if(working)return;mode=next;password="";confirmation="";emailOtp="";message="";render();}
@@ -88,10 +88,13 @@ final class AccountScreen {
    LinearLayout option=a.column();option.setGravity(Gravity.CENTER);FrameLayout circle=new FrameLayout(a);GradientDrawable bg=a.shape(provider.equals("apple")?0xFF000000:provider.equals("kakao")?0xFFFEE500:UiActivity.WHITE,29);if(provider.equals("google"))bg.setStroke(a.dp(0.5f),LINE);circle.setBackground(bg);
    if(provider.equals("google")){FrameLayout crop=new FrameLayout(a);ImageView img=new ImageView(a);img.setImageResource(R.drawable.account_google);crop.addView(img,new FrameLayout.LayoutParams(a.dp(44),a.dp(44),Gravity.CENTER));circle.addView(crop,new FrameLayout.LayoutParams(a.dp(24),a.dp(24),Gravity.CENTER));}
    else{ImageView img=a.image(provider.equals("apple")?R.drawable.ic_account_apple:R.drawable.ic_account_kakao,26,provider.equals("apple")?UiActivity.WHITE:INK);circle.addView(img,new FrameLayout.LayoutParams(a.dp(26),a.dp(26),Gravity.CENTER));}
-   option.addView(circle,new LinearLayout.LayoutParams(a.dp(58),a.dp(58)));a.gap(option,9);option.addView(a.text(title,12,MUTED,false));
+   option.addView(circle,new LinearLayout.LayoutParams(a.dp(58),a.dp(58)));a.gap(option,9);
+   TextView caption=a.text(title,12,MUTED,false);caption.setGravity(Gravity.CENTER);caption.setSingleLine(true);
+   // One font-scaled caption box keeps Latin/Korean fallback metrics from shifting circles or labels.
+   option.addView(caption,new LinearLayout.LayoutParams(-1,a.dp(22*a.getResources().getConfiguration().fontScale)));
    option.setContentDescription(title+"로 계속하기");option.setFocusable(true);option.setOnClickListener(v->provider(provider,false));controls.add(option);
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(a.dp(72),-2);lp.leftMargin=a.dp(8);lp.rightMargin=a.dp(8);row.addView(option,lp);
-  }p.addView(row);a.gap(p,18);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.leftMargin=a.dp(8);lp.rightMargin=a.dp(8);row.addView(option,lp);
+  }p.addView(row,new LinearLayout.LayoutParams(-1,-2));a.gap(p,18);
   LinearLayout qr=a.row();qr.setGravity(Gravity.CENTER);GradientDrawable border=a.shape(UiActivity.WHITE,14);border.setStroke(a.dp(0.5f),LINE);qr.setBackground(border);
   ImageView symbol=a.image(R.drawable.ic_account_qr,16,MUTED);LinearLayout.LayoutParams icon=new LinearLayout.LayoutParams(a.dp(16),a.dp(16));icon.rightMargin=a.dp(8);qr.addView(symbol,icon);
   qr.addView(a.text("카카오 QR 로그인",13,MUTED,false));ImageView arrow=a.image(R.drawable.ic_chevron_right,10,MUTED);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(a.dp(10),a.dp(10));ap.leftMargin=a.dp(8);qr.addView(arrow,ap);

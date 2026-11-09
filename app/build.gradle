@@ -31,8 +31,8 @@ android {
         applicationId 'org.chargajoe.chajajwo'
         minSdk 26
         targetSdk 36
-        versionCode 2
-        versionName '1.1.0'
+        versionCode 3
+        versionName '1.1.1'
         buildConfigField 'String', 'KAKAO_NATIVE_KEY', '"' + kakaoKey.replace('"', '') + '"'
         buildConfigField 'String', 'SUPABASE_URL', '"' + supabaseUrl.replace('"', '') + '"'
         buildConfigField 'String', 'SUPABASE_PUBLISHABLE_KEY', '"' + supabasePublishableKey.replace('"', '') + '"'

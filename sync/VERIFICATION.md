@@ -1,3 +1,59 @@
+# Android shuttle, login, branding and navigation fixes — 2026-11-09
+
+Explicit Android request; iOS main stays at 4ea2e739522b and the account overlay
+and personal activity hub remain intact. Release version is 1.1.1 / code 3
+because code 2 has already been uploaded. No backend or iOS source changes.
+
+- Shuttle vehicles now render in their own front label layer. A visible vehicle
+  count opens the shuttle view, status and route action. Route fitting excludes
+  the header and bottom sheet so southern stops/vehicles are not hidden.
+- All/Shuttle switching preserves the same tracker and in-flight request. Leaving
+  tracking cancels pending work; transient failures retain only still-fresh
+  positions. HTTPS response time validates feed freshness independently of an
+  incorrect phone clock. Tracker interpolation feeds explicit zero-duration SDK
+  moves/rotations instead of stacking the SDK's animation timelines.
+- The live public route 41946 feed returned six vehicles. Its schematic coordinates
+  repeat for tens of seconds; stationary or unchanged coordinates never generate
+  artificial movement. Existing stale/jump validation remains enabled.
+- Login providers have equal-width columns and centered, equal font-scaled caption
+  boxes. Footer policy links and the direct-payment note use the full available
+  width. The existing login-first, consent and production account contracts remain.
+- Launcher, Android 12 splash, login and home branding use the pinned iOS AppIcon.
+  Legacy density variants and Android 13 monochrome branding are included.
+  Adaptive foreground artwork is inset inside Android's mask so the magnifying
+  glass handle is not cropped by circular launchers.
+- The bottom navigation contains Home, Quests, Dining, Lost/Found and My Info.
+  Community is temporarily hidden; personal post activity and account APIs remain.
+
+Native evidence: screenshots/2026-11-09-fixes/ (API 36 Google APIs x86_64).
+The default viewport is 402dp, font scale 1.0. Login is also checked at 320dp and
+font scale 1.3. The report covers the five tabs, real SDK coordinate changes from
+live operator updates, All/Shuttle switching, branding and the crash buffer.
+These are logged-out/DEBUG public preview checks; no account, email, quest or
+bank writes were submitted. Release disables DEBUG preview entry.
+
+Passed: check_parity.py, 22 unit tests (zero failures/errors), assembleDebug,
+lintDebug (zero errors, 31 warnings) and signed bundleRelease. The icon warnings
+concern legacy round PNG fallbacks and the pre-33 adaptive XML; API 26+ uses the
+adaptive icon, with a dedicated monochrome override on API 33+. The API 36 system
+icon was reinstalled and visually checked after safe-mask padding was corrected.
+The new regression uses captured operator snapshots to verify
+interpolation of confirmed movement, stationary buses and stale expiry.
+The signed delivery reuses the existing local upload certificate; key material is
+outside Git. Bundle validation, manifest and strict signing checks accompany the
+local release artifact. Google Play upload/rollout and store listing icon changes
+are not performed. A separate 512px listing icon is prepared with that artifact.
+
+Limits: no physical Play-installed device/GPS test or authenticated end-to-end
+write flow. The actual App Store release UI is still an unverified reference;
+these fixes do not certify whole-app pixel identity. Earlier verification below
+is historical and does not expand this scope.
+
+SDK viewport contract used for route fitting:
+https://apis.map.kakao.com/android_v2/reference/com/kakao/vectormap/KakaoMap.html
+
+---
+
 # Personal activity hub — 2026-11-05
 
 My Info groups personal entry points into quests, lost/found and claims,

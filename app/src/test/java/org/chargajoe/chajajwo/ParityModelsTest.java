@@ -82,4 +82,20 @@ public class ParityModelsTest {
         assertFalse(CircularTracker.validFeed(new JSONObject(feed.toString()).put("routeId","41841"),now));
         feed.getJSONArray("vehicles").getJSONObject(0).put("id","<unsafe>");assertFalse(CircularTracker.validFeed(feed,now));
     }
+    @Test public void operatorSnapshotsAnimateMovingBusWithoutMovingParkedBuses()throws Exception{
+        // Coarse coordinates captured from the public operator feed on 2026-11-09.
+        JSONArray first=new JSONArray("[{id:'4531',x:195,y:193},{id:'4521',x:195,y:294},{id:'4525',x:195,y:294},{id:'4526',x:195,y:294},{id:'4536',x:195,y:346},{id:'4524',x:116,y:193}]");
+        CircularTracker t=new CircularTracker(route());t.update(first,0);assertEquals(6,t.positions(0).size());
+        Map<String,CircularTracker.Point> initial=new HashMap<>();for(CircularTracker.Position p:t.positions(0))initial.put(p.id,p.point);
+        for(int time=5;time<=35;time+=5)t.update(first,time);
+        JSONArray next=new JSONArray(first.toString());next.getJSONObject(0).put("y",244);t.update(next,40);
+        assertEquals(6,t.positions(40).size());double moved=0;
+        for(CircularTracker.Position p:t.positions(45)){
+            double distance=initial.get(p.id).distance(p.point);
+            if(p.id.equals("4531")){moved=distance;assertEquals(1,p.changes);}
+            else assertEquals("Unchanged operator coordinates must not invent movement",0,distance,.001);
+        }
+        assertTrue("Confirmed movement should interpolate between operator updates",moved>1);
+        assertTrue(t.positions(61).isEmpty());
+    }
 }
