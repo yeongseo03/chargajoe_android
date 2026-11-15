@@ -1,3 +1,59 @@
+# Shuttle vehicle visibility follow-up — 2026-11-15
+
+Android branch: `codex/android-shuttle-visibility`. Integrated Android main
+718fc892bfb1, preserving the building/map overlay and existing shuttle stability.
+The previous iOS-only shuttle branch was removed at the user's request; this
+change targets the Android repository.
+
+The existing captured six-vehicle scenario has three vehicles at one schematic
+coordinate. Previously all six SDK labels existed, but three icons concealed each
+other. HomeMap now shows a count pill at an actual member coordinate. It groups
+using the final bitmap bounds, restores separate icons as the camera/vehicles
+move apart, and prefers a representative inside the usable map. Individual
+vehicle IDs, coordinates, label identity, source-age expiry, last-known status,
+stops-only rendering and detail-sheet vehicle listings remain intact.
+
+The downloaded CI APK for 1105685 had certificate SHA-1
+`64caea97cadc72f3e402a979fa581be654c153c3`, differing from the registered map
+certificate. CI now restores the existing Secret into `.local/debug.keystore`,
+which build.gradle explicitly selects, and verifies the certificate of the
+finished APK. The 48f25cc APK was independently checked with apksigner: SHA-1
+`2e6cd0bc254e3bde5b877c413c23c0e7dd603480`, matching the registered development
+certificate. No new certificate or map key was generated.
+
+Fresh local checks after integration: tools/check_parity.py; 55 unit tests with
+zero failures/errors; assembleDebug; assembleDebugAndroidTest; lintDebug (zero
+errors, 31 warnings); bundleRelease. Android build workflow run 43690583524 also
+passed these checks and the finished-APK certificate check. The AAB is an unsigned
+verification artifact; no Play upload was performed.
+
+Native runtime run 43691494970 passed eight scenario groups on API 36 Google APIs
+x86_64 with native Kakao Maps. It checked six vehicle identities, the shared
+three-vehicle count, 14 stops and zero route lines, omitted/outlier/error responses,
+filter/lifecycle round trips, actual SDK coordinate movement, expiry and recovery.
+The crash buffer was empty. Reviewed screenshots and the instrumentation output
+are under screenshots/2026-11-15-shuttle-visibility/. The initial screenshot can
+precede basemap tile loading; later captures and Appetize showed map tiles.
+
+The registered 48f25cc APK was also uploaded and launched in Appetize as build
+b_vpag5czjariujjawfo2jvvph7u. Public DEBUG preview opened the real map, stops and
+shuttle status without signing into a production account. The device location
+permission was declined. Appetize's native screenshot download failed at its
+device host; the emulator screenshots provide the saved native evidence.
+
+The disposable runner uses an explicit shared AVD directory and a 2GB data
+partition; default tool directories differed and the default 12GB partition
+exceeded hosted-runner free space. These setup failures were corrected before
+the successful runtime run. Capture of recovery waits for asynchronous SDK icon
+texture upload, in addition to checking the Java label state.
+
+Live route 41946 returned HTTP 200 and zero vehicles at
+2026-11-15T07:31:51.779Z. Captured vehicles stay exclusively in androidTest; no
+production simulation was added. Actual weekday bus movement and physical-device
+GPS remain unverified.
+
+---
+
 # Native Android port of iOS PRs #14–#16 — 2026-11-15
 
 Android base: ffb2eb5. The user explicitly requested the three iOS PRs and merging
