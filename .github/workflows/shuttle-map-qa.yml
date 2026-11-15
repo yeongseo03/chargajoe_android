@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 25
     env:
       KAKAO_ANDROID_NATIVE_KEY: ${{ secrets.KAKAO_ANDROID_NATIVE_KEY }}
-      ANDROID_AVD_HOME: ${{ runner.temp }}/shuttle-avd
+      ANDROID_AVD_HOME: ${{ github.workspace }}/.local/avd
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
