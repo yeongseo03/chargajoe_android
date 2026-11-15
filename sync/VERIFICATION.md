@@ -1,3 +1,16 @@
+# Signed Android release bundle 1.1.2 (5) — 2026-11-15
+
+The user explicitly requested versionCode 5 for the distribution AAB. versionName
+remains 1.1.2 and the product code is unchanged from the version-code-4 release.
+The bundle reuses the same upload key. check_parity.py, all 49 unit tests,
+assembleDebug, lintDebug (zero errors, 32 existing warnings), bundleRelease and
+lintVitalRelease passed. The delivered AAB's version, non-debuggable manifest,
+embedded source revision, strict upload-key signature, bundletool validation and
+16KB native packaging/alignment were checked again. Delivery files and their
+SHA-256 checksums remain outside Git; Google Play upload was not performed.
+
+---
+
 # Signed Android release bundle 1.1.2 (4) — 2026-11-15
 
 The user requested a distribution AAB for the completed map/shuttle changes on
