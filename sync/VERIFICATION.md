@@ -54,6 +54,44 @@ GPS remain unverified.
 
 ---
 
+# Signed Android release bundle 1.1.2 (5) — 2026-11-15
+
+The user explicitly requested versionCode 5 for the distribution AAB. versionName
+remains 1.1.2 and the product code is unchanged from the version-code-4 release.
+The bundle reuses the same upload key. check_parity.py, all 49 unit tests,
+assembleDebug, lintDebug (zero errors, 32 existing warnings), bundleRelease and
+lintVitalRelease passed. The delivered AAB's version, non-debuggable manifest,
+embedded source revision, strict upload-key signature, bundletool validation and
+16KB native packaging/alignment were checked again. Delivery files and their
+SHA-256 checksums remain outside Git; Google Play upload was not performed.
+
+---
+
+# Signed Android release bundle 1.1.2 (4) — 2026-11-15
+
+The user requested a distribution AAB for the completed map/shuttle changes on
+Android main (718fc89). Only release metadata changed: versionName 1.1.2 and
+versionCode 4, following the existing locally signed version-code-3 artifact.
+The existing upload keystore was reused and its certificate fingerprint matched
+the previously recorded upload certificate. No key material is stored in Git.
+
+Passed: check_parity.py; all 49 unit tests; assembleDebug; lintDebug (zero errors,
+32 existing warnings); bundleRelease and lintVitalRelease. The signed AAB passed
+bundletool 1.18.1 validation and strict jarsigner verification with the existing
+upload keystore. Its manifest confirms org.chargajoe.chajajwo, version 1.1.2 (4),
+minimum API 26, target API 36, and non-debuggable/non-test-only release behavior.
+Bundle configuration uses PAGE_ALIGNMENT_16K; the arm64 native library's ELF
+load segments have at least 16384-byte alignment. JDK verification reports the
+same ZIP metadata/JarInputStream manifest-order warnings as the previous release;
+strict JarFile signature verification succeeds.
+
+The AAB, SHA-256 checksum, manifest, signature/structure validation logs and
+release report are delivered outside Git. Existing native map/shuttle UI evidence
+below covers the unchanged product code; screen/device tests were not repeated
+for the version-only change. Google Play upload/rollout was not performed.
+
+---
+
 # Native Android port of iOS PRs #14–#16 — 2026-11-15
 
 Android base: ffb2eb5. The user explicitly requested the three iOS PRs and merging
