@@ -44,6 +44,7 @@ public final class ShuttleMapTestRunner extends Instrumentation {
             require(onMain(()->markers().keySet().stream().filter(id->id.startsWith("stop:")).count())==14,"All 14 stop pins must remain");
             require(onMain(()->((KakaoMap)get(home,"map")).getRouteLineManager().getLayer().getAllRouteLines().length)==0,"No shuttle route line should be created");
             capture("02-replay-six-vehicles-stops-only");passed.add("Six replay vehicle labels and 14 stop labels present; no SDK route line");
+            assertNoConcealedVehicles();
 
             runOnMainSync(()->apply(new JSONArray()));SystemClock.sleep(250);assertSameLabels(original);
             runOnMainSync(()->{JSONArray rows=captured();try{rows.getJSONObject(0).put("y",341);}catch(Exception e){throw new RuntimeException(e);}apply(rows);});
@@ -112,6 +113,19 @@ public final class ShuttleMapTestRunner extends Instrumentation {
     private void assertSameLabels(Map<String,Label> original){
         Map<String,Label> actual=labels();require(actual.keySet().equals(original.keySet()),"Vehicle ID set changed unexpectedly");
         for(String id:original.keySet())require(original.get(id)==actual.get(id),"Vehicle label recreated: "+id);
+    }
+    private void assertNoConcealedVehicles(){
+        List<com.kakao.vectormap.LatLng> visible=onMain(()->{
+            List<com.kakao.vectormap.LatLng> points=new ArrayList<>();
+            for(Label label:labelsUnsafe().values())if(label.isShow())points.add(label.getPosition());
+            return points;
+        });
+        for(int i=0;i<visible.size();i++)for(int j=i+1;j<visible.size();j++){
+            com.kakao.vectormap.LatLng a=visible.get(i),b=visible.get(j);
+            require(Math.abs(a.getLatitude()-b.getLatitude())+Math.abs(a.getLongitude()-b.getLongitude())>.000001,
+                "Vehicles at the same coordinate conceal each other; show their count in a shared marker");
+        }
+        passed.add("Co-located vehicles are represented without concealing one another");
     }
     private interface Value<T>{T get();}
     @SuppressWarnings("unchecked") private <T>T onMain(Value<T> value){
