@@ -77,3 +77,21 @@ schematic estimates as GPS. Captured replay data belongs only in androidTest,
 never in production fallback code. Keep the existing registered development
 certificate when testing Kakao Maps; a newly generated debug certificate is not
 automatically authorized by the Android Kakao app.
+
+## Explicit iOS map PR overlay (2026-11-15)
+
+The user requested native Android equivalents of iOS PRs #14, #15 and #16 and
+merging them into Android main. sync/map-features.json pins those separate PR
+heads and their references under upstream-features/maps; applied.json remains
+the independently followed iOS main baseline. Keep the offline enriched catalog,
+facility/English search, bounded building/POI selection, filter preservation,
+visible building viewport and compact controls. Preserve the shared in-app map
+directions browser and building-to-building planner, including endpoint swapping,
+transport choices and blocked external-app/store navigation. Phone actions open
+ACTION_DIAL, never place calls. No JavaScript/native bridge is exposed.
+
+check_parity.py verifies the explicit resource override. sync_ios.py preserves it
+and requires reconciliation if upstream changes building identity/coordinates or
+the enriched details. Consolidate the overlay only after the corresponding iOS
+main behavior has been reconciled and checked. Do not restore external directions,
+the community tab, or the shuttle route line while merging later iOS changes.

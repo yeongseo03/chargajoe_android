@@ -28,6 +28,14 @@ abstract class UiActivity extends Activity {
                 runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())error.accept(message);});}});
     }
     int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    void insetScreen(View content){
+        FrameLayout root=new FrameLayout(this);root.setBackgroundColor(WHITE);
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            int top=Build.VERSION.SDK_INT>=30?insets.getInsets(WindowInsets.Type.statusBars()).top:insets.getSystemWindowInsetTop();
+            int bottom=Build.VERSION.SDK_INT>=30?insets.getInsets(WindowInsets.Type.navigationBars()).bottom:insets.getSystemWindowInsetBottom();
+            v.setPadding(0,top,0,bottom);return insets;
+        });root.addView(content,new FrameLayout.LayoutParams(-1,-1));setContentView(root);
+    }
     LinearLayout column(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.VERTICAL);return v;}
     LinearLayout row(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.HORIZONTAL);v.setGravity(Gravity.CENTER_VERTICAL);return v;}
     GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}

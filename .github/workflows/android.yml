@@ -33,12 +33,13 @@ jobs:
       - name: Verify Android map configuration
         if: github.event_name != 'pull_request'
         run: test -n "$KAKAO_ANDROID_NATIVE_KEY"
-      - run: chmod +x ./gradlew && ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug bundleRelease
+      - run: chmod +x ./gradlew && ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug bundleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: Android-iOS-main
           path: |
             app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/androidTest/debug/*.apk
             app/build/outputs/bundle/release/*.aab
             app/build/reports/tests/testDebugUnitTest/
             app/build/reports/lint-results-debug.html

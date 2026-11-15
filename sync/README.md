@@ -67,3 +67,29 @@ and 19 account/quest RPCs. check_parity.py verifies both contracts.
 Do not remove this implemented behavior merely because the automatically followed
 iOS main still has a demo quest session. Once main includes the feature, reconcile
 the native implementation, then consolidate the marker after the full checks.
+
+## User-requested map PR overlay (2026-11-15)
+
+PRs #14 (9351fb50a4ba), #15 (47346a61d85f) and #16 (72cdd708dad1) were
+explicitly requested even though they are separate unmerged iOS PRs. Their
+native Android port is pinned in map-features.json and upstream-features/maps.
+The main baseline and account overlay remain separate; do not claim an iOS main
+advance from importing these PR references.
+
+The combined behavior uses PR #15's bounded selection, filter preservation and
+visible map viewport, PR #16's offline catalog/details, and PR #14's common
+in-app directions browser and route planner. Android-specific shuttle fixes and
+five-tab navigation remain intact. tools/import_map_features.py reproduces the
+source pins from local ios-pr-14/15/16 checkouts at those exact commits.
+
+The enriched campus_buildings.json overrides the main-baseline resource only.
+check_parity.py verifies its pinned bytes and all PR reference hashes. The main
+importer preserves that override and stops for reconciliation if a new upstream
+catalog changes building coordinates/IDs or enriched details. Once iOS main
+contains these features, reconcile the native behavior before consolidating the
+overlay and replacing its resource override.
+
+Run the normal Gradle checks plus assembleDebugAndroidTest. The existing native
+runner accepts `-e scenario maps` for the building/directions scenarios; without
+that argument it runs the shuttle regression. Native rendering and field-test
+limits are recorded in VERIFICATION.md, not inferred from source hashes.

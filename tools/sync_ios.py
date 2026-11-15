@@ -36,8 +36,19 @@ def main():
     assets = ROOT / "app/src/main/assets"
     resources = {"Resources/meals.json": "meals.json", "Resources/campus_buildings.json": "campus_buildings.json",
                  "Core/Resources/circular_route.json": "circular_route.json"}
+    map_pin = ROOT / "sync/map-features.json"
+    maps = json.loads(map_pin.read_text(encoding="utf-8")) if map_pin.exists() else {}
     for original, target in resources.items():
-        (assets / target).write_bytes((app / original).read_bytes().replace(b"\r\n", b"\n"))
+        data = (app / original).read_bytes().replace(b"\r\n", b"\n")
+        override = maps.get("resource_overrides", {}).get(target)
+        if override:
+            pinned = (ROOT / "upstream-features/maps" / f"pr-{override['pr']}" / override["path"]).read_bytes()
+            incoming, enriched = json.loads(data), json.loads(pinned)
+            identity = lambda rows: {b["id"]: (b["latitude"], b["longitude"]) for b in rows}
+            if identity(incoming) != identity(enriched) or (any("details" in b for b in incoming) and data != pinned):
+                raise ValueError("Upstream building catalog changed; reconcile the explicit map overlay before synchronizing")
+            data = pinned
+        (assets / target).write_bytes(data)
     swift = (app / "Core/QuestModels.swift").read_text(encoding="utf-8")
     quests = []
     for row in swift.splitlines():

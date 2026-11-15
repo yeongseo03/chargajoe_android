@@ -27,8 +27,19 @@ def main():
     assert defaults["SUPABASE_PUBLISHABLE_KEY"] == contract["supabase_publishable_key"]
     assert defaults["MEALS_ENDPOINT"] == contract["meals_endpoint"]
     assert "KAKAO_NATIVE_KEY" not in defaults, "Android Kakao configuration must remain separate from iOS synchronization"
+    map_path = ROOT / "sync/map-features.json"
+    maps = json.loads(map_path.read_text(encoding="utf-8")) if map_path.exists() else None
+    if maps:
+        assert {p["number"] for p in maps["pull_requests"]} == {14, 15, 16}
+        for request in maps["pull_requests"]:
+            for relative, digest in request["files"].items():
+                assert hashlib.sha256((ROOT / "upstream-features/maps" / f"pr-{request['number']}" / relative).read_bytes()).hexdigest() == digest, relative
+        for name in maps["native_features"]:
+            assert (ROOT / "app/src/main/java/org/chargajoe/chajajwo" / name).is_file(), name
     for original, target in [("Resources/meals.json", "meals.json"), ("Resources/campus_buildings.json", "campus_buildings.json"), ("Core/Resources/circular_route.json", "circular_route.json")]:
-        assert (app / original).read_bytes() == (assets / target).read_bytes(), target
+        override = maps.get("resource_overrides", {}).get(target) if maps else None
+        reference = ROOT / "upstream-features/maps" / f"pr-{override['pr']}" / override["path"] if override else app / original
+        assert reference.read_bytes() == (assets / target).read_bytes(), target
     required = set()
     for name in ("CommunityAPI.swift", "LostFoundAPI.swift"):
         required |= set(re.findall(r'"((?:community|lf|account|quest)_[a-z_]+)"', (app / name).read_text(encoding="utf-8")))
@@ -55,6 +66,7 @@ def main():
         assert (ROOT / path).is_file(), key
     print(f"PASS: iOS {lock['commit'][:12]}, {len(lock['files'])} reference hashes, {len(required)} RPCs, shared Supabase and bundled resources")
     if feature: print("PASS: explicit account feature", feature["commit"][:12], "and", len(feature["required_rpcs"]), "account/quest RPCs")
+    if maps: print("PASS: explicit map PRs", ", ".join(f"#{p['number']}@{p['commit'][:12]}" for p in maps["pull_requests"]), "and enriched building catalog")
     print("This verifies contracts and coverage, not pixel-identical rendering or authenticated server workflows.")
 
 
