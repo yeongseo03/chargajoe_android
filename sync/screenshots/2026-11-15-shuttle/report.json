@@ -1,0 +1,57 @@
+{
+  "date": "2026-11-15",
+  "baseline_android_commit": "8c5fb86",
+  "unit_tests": {
+    "tests": 35,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Warning": 32
+  },
+  "gradle_passed": [
+    "testDebugUnitTest",
+    "assembleDebug",
+    "assembleDebugAndroidTest",
+    "lintDebug",
+    "bundleRelease"
+  ],
+  "native_instrumentation": "passed",
+  "native_checks": [
+    "Six replay vehicle SDK labels and 14 stop labels; zero route lines",
+    "Same label objects survive missing rows, a jump and a failed request",
+    "All/Shuttle and other filter round trips retain IDs and all stop pins",
+    "Short map stop/start preserves fresh positions",
+    "Confirmed movement updates SDK coordinates without recreating labels",
+    "20-second expiry removes stale labels",
+    "A new snapshot restores expired labels"
+  ],
+  "live_source": {
+    "http_status": 200,
+    "checked_at": "2026-11-15T06:19:57.487Z",
+    "route_id": "41946",
+    "vehicle_count": 0
+  },
+  "vehicle_fixture": "Public schematic snapshots captured 2026-11-09; supplied only by the separate androidTest APK",
+  "environment": {
+    "api": 36,
+    "abi": "x86_64 with ARM64 native bridge",
+    "screen_px": [
+      804,
+      1748
+    ],
+    "density_dpi": 320,
+    "font_scale": 1.0,
+    "gpu": "SwiftShader",
+    "map_debug_certificate_hash": "LmzQvCVOO95bh3xBPCPA591gNIA="
+  },
+  "crash_buffer_empty": true,
+  "debug_apk_sha256": "e22bab0a4be2442041948abb4a50ff676abb8a613f9d9649cfdf84b8eeec7196",
+  "limits": [
+    "No physical device or actual weekday bus movement field test",
+    "The provider exposes schematic coordinates, not GPS",
+    "Emulator basemap tile downloads were unavailable; native overlays and SDK coordinates were verified independently",
+    "bundleRelease is an unsigned verification build; no Play upload or release signing was performed"
+  ]
+}

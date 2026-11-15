@@ -1,3 +1,73 @@
+# Stable shuttle observations and stops-only map — 2026-11-15
+
+Explicit Android request, based on Android main 8c5fb86. The iOS baseline,
+account overlay, credentials, and release version remain unchanged.
+
+The remaining flicker originated in CircularTracker: each successful response
+replaced the vehicle collection, so an omitted row removed its marker immediately.
+Rejected jumps also set the vehicle invisible until a later accepted observation.
+Interpolation could lag a coarse operator update by another 30 seconds. HomeMap
+also discarded history on pauses/other filters and repeatedly moved/rotated
+stationary SDK labels. A shared connection field allowed old request cleanup to
+race with a later generation's cancellation.
+
+- ShuttleFeed now owns transport, bounded response parsing, server-clock age
+  validation, and a separate cancellable connection per request. One malformed
+  row does not invalidate the other vehicles. HomeMap schedules one request at
+  a time, about five seconds after the previous request completes.
+- ShuttleState rejects duplicate/replayed and out-of-order snapshots. Proxy
+  checkedAt age is translated to the monotonic clock; replaying an observation
+  or returning to a filter cannot renew its lifetime.
+- CircularTracker keeps each last good position through transient omissions and
+  implausible jumps. Three independent, consistent observations spanning ten
+  seconds can re-anchor an operator reset. Rejected rows do not refresh expiry.
+  Positions expire 20 seconds after their accepted source snapshot timestamp.
+  Confirmed motion interpolates for at most five seconds; unchanged coordinates
+  never create movement.
+- Vehicle SDK labels retain identity across filters and short pauses. Stationary
+  labels receive no repeated move/rotation operations. The indicator and detail
+  sheet identify delayed/last-known data and show each vehicle's observation age.
+- Home/All and Shuttle retain the 14 stop pins, including when zoomed out. No
+  shuttle RouteLine is created. Road geometry stays as internal projection data.
+
+Ran: tools/check_parity.py; 35 unit tests, zero failures/errors; assembleDebug;
+assembleDebugAndroidTest; lintDebug (zero errors, 32 warnings); bundleRelease.
+The release bundle is an unsigned verification build. There was no Play upload.
+
+Ran: ShuttleMapTestRunner on API 36 Google APIs x86_64 with ARM64 native bridge,
+SwiftShader, 402dp width and font scale 1.0. Seven scenario groups verified vehicle
+identity, omissions/errors/outliers, filter and map lifecycle round trips,
+confirmed SDK coordinate movement, expiry and recovery. The SDK route-line count
+is zero, and All/Shuttle both retain 14 stops. Screenshots and a machine-readable
+report are in screenshots/2026-11-15-shuttle/. The crash buffer was empty.
+
+Live proxy requests on November 15 returned HTTP 200 and no vehicles. Vehicle
+scenarios therefore used the public operator snapshots captured November 9,
+injected only by the separate androidTest APK. Production contains no simulated
+vehicle source or test replay switch. The operator endpoint supplies schematic
+coordinates and proxy query timestamps, not GPS fixes or GPS capture times.
+
+Verification limits: no physical-device or actual weekday bus movement test.
+Kakao authentication passed with the existing registered development certificate.
+The emulator required an explicit DNS setting to initialize the native map;
+basemap tile downloads remained unavailable, so the screenshots validate native
+overlays and the UI, not complete basemap rendering. SDK label identity/coordinates
+and route-line absence were checked independently of those tile downloads.
+No production accounts, authentication emails, quest writes, backend or iOS source
+changes were performed.
+
+Reproduce the native scenarios on a disposable emulator with an authorized map
+development certificate:
+
+```text
+gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug bundleRelease
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
+```
+
+---
+
 # Android shuttle, login, branding and navigation fixes — 2026-11-09
 
 Explicit Android request; iOS main stays at 4ea2e739522b and the account overlay

@@ -52,7 +52,7 @@ public class ParityModelsTest {
         CircularTracker t=new CircularTracker(route());t.update(bus(136),0);CircularTracker.Point start=t.positions(0).get(0).point;
         assertEquals(-1,t.positions(0).get(0).movementAge,0);assertEquals("농생대",t.positions(0).get(0).nextStop);
         t.update(bus(136),5);assertEquals(0,start.distance(t.positions(6).get(0).point),.0001);assertTrue(t.positions(25).isEmpty());
-        t.update(new JSONArray(),6);assertTrue(t.positions(6).isEmpty());
+        t.update(new JSONArray(),6);assertEquals(1,t.positions(6).size());assertTrue(t.positions(6).get(0).lastKnown);assertTrue(t.positions(25).isEmpty());
     }
     @Test public void framesRemainContinuousAcrossFeedRetargets()throws Exception{
         CircularTracker t=new CircularTracker(route());t.update(bus(136),0);t.update(bus(138),5);CircularTracker.Point previous=t.positions(5).get(0).point;
@@ -65,16 +65,16 @@ public class ParityModelsTest {
         CircularTracker t=new CircularTracker(route());t.update(bus(136),0);CircularTracker.Point origin=t.positions(0).get(0).point;
         for(int time=5;time<30;time+=5)t.update(bus(136),time);t.update(bus(188),30);assertEquals(0,origin.distance(t.positions(30).get(0).point),.0001);
         CircularTracker.Point previous=origin;
-        for(int time=31;time<=60;time++){
+        for(int time=31;time<=35;time++){
             CircularTracker.Point p=t.positions(time).get(0).point;if(time%5==0){t.update(bus(188),time);assertEquals(0,p.distance(t.positions(time).get(0).point),.0001);}
-            assertTrue(previous.distance(p)>1&&previous.distance(p)<20);previous=p;
+            assertTrue(previous.distance(p)>1);previous=p;
         }
-        assertEquals(0,previous.distance(t.positions(65).get(0).point),.0001);assertTrue(t.positions(80).isEmpty());
+        assertEquals(0,previous.distance(t.positions(40).get(0).point),.0001);assertTrue(t.positions(55).isEmpty());
     }
     @Test public void jitterAndInvalidJumpsCannotTeleportVehicle()throws Exception{
         CircularTracker t=new CircularTracker(route());t.update(bus(136),0);t.update(bus(138),5);CircularTracker.Point valid=t.positions(10).get(0).point;
         t.update(bus(136),10);assertEquals(0,valid.distance(t.positions(12).get(0).point),.0001);
-        t.update(bus(239),15);assertTrue(t.positions(15).isEmpty());assertEquals(1,t.heldCount);
+        t.update(bus(239),15);assertEquals(1,t.positions(15).size());assertTrue(t.positions(15).get(0).lastKnown);assertEquals(0,valid.distance(t.positions(15).get(0).point),.0001);assertEquals(1,t.heldCount);
     }
     @Test public void feedRejectsOtherRoutesStaleTimesAndInvalidIds()throws Exception{
         long now=System.currentTimeMillis();JSONObject feed=new JSONObject().put("routeId","41946").put("checkedAt",Instant.ofEpochMilli(now).toString()).put("vehicles",bus(136));

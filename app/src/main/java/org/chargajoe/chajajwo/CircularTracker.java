@@ -1,12 +1,11 @@
 package org.chargajoe.chajajwo;
 
 import org.json.*;
-import java.time.Instant;
 import java.util.*;
 
-/** Port of upstream Core/CircularShuttle.swift. All clocks are monotonic seconds. */
+/** Projects operator schematic observations onto the road. All clocks are monotonic seconds. */
 final class CircularTracker {
-    static final double STALE=20, INTERPOLATION=5, MAX_INTERPOLATION=30;
+    static final double STALE=20, INTERPOLATION=1, MAX_INTERPOLATION=5;
     static final class Point {
         final double lat,lng;
         Point(double lat,double lng){this.lat=lat;this.lng=lng;}
@@ -14,16 +13,17 @@ final class CircularTracker {
         double bearing(Point p){return Math.atan2((p.lng-lng)*Math.cos(Math.toRadians(lat)),p.lat-lat);}
     }
     static final class Position {
-        String id,nextStop;Point point;double bearing,movementAge;int changes;
+        String id,nextStop;Point point;double bearing,movementAge,observationAge;int changes;boolean lastKnown;
     }
     private static final class Bus {
-        String id;double x,y,diagram,road,fromRoad,animationAt,movedAt,seenAt,duration=5;int changes;boolean visible=true;
+        String id;double x,y,diagram,road,fromRoad,animationAt,movedAt,seenAt,duration=5;
+        double candidateDiagram,candidateRoad,candidateAt,candidateSeenAt;int changes,candidateCount;boolean held;
         double display(double now){return fromRoad+(road-fromRoad)*Math.max(0,Math.min(1,(now-animationAt)/duration));}
     }
     final JSONArray stops;
     private final List<Point> roadPoints=new ArrayList<>();
     private final List<Double> roadDistances=new ArrayList<>(),diagramDistances=new ArrayList<>(),roadStarts=new ArrayList<>(),roadLengths=new ArrayList<>();
-    private Map<String,Bus> buses=new HashMap<>();
+    private final Map<String,Bus> buses=new HashMap<>();
     int heldCount;
     CircularTracker(JSONObject route) throws JSONException {
         stops=route.getJSONArray("stops");JSONArray segments=route.getJSONArray("segments");
@@ -74,47 +74,67 @@ final class CircularTracker {
         }return best;
     }
     static boolean validVehicle(JSONObject row) {
+        if(row==null)return false;
         double x=row.optDouble("x"),y=row.optDouble("y");
         return row.optString("id").matches("[A-Za-z0-9_.:-]{1,64}") && Double.isFinite(x)&&Double.isFinite(y)&&x>=90&&x<=220&&y>=20&&y<=420;
     }
     static boolean validFeed(JSONObject feed,long nowMillis) {
-        try{double age=(nowMillis-Instant.parse(feed.getString("checkedAt")).toEpochMilli())/1000.0;
-            if(!feed.optString("routeId").equals("41946") || age< -5 || age>20)return false;
-            JSONArray rows=feed.getJSONArray("vehicles");for(int i=0;i<rows.length();i++)if(!validVehicle(rows.getJSONObject(i)))return false;return true;
-        }catch(Exception e){return false;}
+        try{ShuttleFeed.parse(feed,nowMillis,0);return true;}catch(Exception e){return false;}
     }
     void update(JSONArray rows,double now) throws JSONException {
-        Map<String,Bus> next=new HashMap<>();heldCount=0;
+        update(rows,now,now);
+    }
+    void update(JSONArray rows,double now,double observedAt) throws JSONException {
+        // A missing row, a bad row and a failed request are not evidence that a bus disappeared.
+        // Only a new accepted observation renews the per-vehicle expiry.
+        buses.values().removeIf(b->now-b.seenAt>=STALE);
+        for(Bus b:buses.values())b.held=true;
+        Set<String> seen=new HashSet<>();heldCount=0;
         for(int i=0;i<rows.length();i++){
-            JSONObject row=rows.getJSONObject(i);if(!validVehicle(row))continue;String id=row.getString("id");if(next.containsKey(id))continue;
+            JSONObject row=rows.optJSONObject(i);if(!validVehicle(row))continue;String id=row.getString("id");if(!seen.add(id))continue;
             double x=row.getDouble("x"),y=row.getDouble("y");Bus old=buses.get(id);
-            if(old!=null && now-old.seenAt>=STALE)old=null;
             double[] match=project(x,y,old==null?null:old.diagram);
-            if(match==null || match[1]>24){if(old!=null){old.visible=false;next.put(id,old);}heldCount++;continue;}
+            if(match==null || match[1]>24){if(old!=null)old.candidateCount=0;heldCount++;continue;}
             if(old==null){
-                Bus b=new Bus();b.id=id;b.x=x;b.y=y;b.diagram=match[0];b.road=roadDistance(match[0]);b.fromRoad=b.road;b.animationAt=now;b.movedAt=now;b.seenAt=now;next.put(id,b);continue;
+                buses.put(id,newBus(id,x,y,match[0],now,observedAt));continue;
             }
-            Bus b=old;b.visible=true;
+            Bus b=old;
             if(Math.hypot(x-b.x,y-b.y)>=.7) {
                 double delta=match[0]-b.diagram,road=roadDistance(Math.max(b.diagram,match[0])),seconds=Math.max(1,now-b.movedAt);
-                if(delta< -5 || delta>Math.max(28,seconds*7+16) || road-b.road>seconds*15+35){b.visible=false;heldCount++;next.put(id,b);continue;}
+                if(delta< -5 || delta>Math.max(28,seconds*7+16) || road-b.road>seconds*15+35){
+                    // Quarantine a jump while keeping the last good marker. Three independent,
+                    // consistent observations can re-anchor a coarse/reset operator position.
+                    double candidateRoad=roadDistance(match[0]);
+                    if(b.candidateCount>0 && now-b.candidateSeenAt<=10 && Math.abs(candidateRoad-b.candidateRoad)<=Math.max(60,(now-b.candidateSeenAt)*15))b.candidateCount++;
+                    else{b.candidateCount=1;b.candidateAt=now;}
+                    b.candidateDiagram=match[0];b.candidateRoad=candidateRoad;b.candidateSeenAt=now;
+                    if(b.candidateCount>=3 && now-b.candidateAt>=10)buses.put(id,newBus(id,x,y,b.candidateDiagram,now,observedAt));
+                    else heldCount++;
+                    continue;
+                }
                 if(road-b.road>.01) {
-                    b.fromRoad=b.display(now);b.duration=Math.min(MAX_INTERPOLATION,Math.max(INTERPOLATION,seconds));
+                    // Smooth for at most one poll, rather than staying up to 30 seconds behind
+                    // a newly confirmed point after the operator repeated a parked position.
+                    b.fromRoad=b.display(now);b.duration=Math.min(MAX_INTERPOLATION,Math.max(INTERPOLATION,now-b.seenAt));
                     b.diagram=Math.max(b.diagram,match[0]);b.road=road;b.animationAt=now;b.movedAt=now;b.changes++;b.x=x;b.y=y;
                 }
             }
-            b.seenAt=now;next.put(id,b);
-        }buses=next;
+            b.candidateCount=0;b.held=false;b.seenAt=observedAt;
+        }
+    }
+    private Bus newBus(String id,double x,double y,double diagram,double now,double observedAt){
+        Bus b=new Bus();b.id=id;b.x=x;b.y=y;b.diagram=diagram;b.road=roadDistance(diagram);b.fromRoad=b.road;b.animationAt=now;b.movedAt=now;b.seenAt=observedAt;return b;
     }
     List<Position> positions(double now) {
         List<Position> out=new ArrayList<>();
-        for(Bus b:buses.values())if(b.visible && now-b.seenAt<STALE) {
+        for(Bus b:buses.values())if(now-b.seenAt<STALE) {
             double d=b.display(now),road=mod(d,totalRoad());int i=0;
             for(int j=0;j<roadStarts.size();j++)if(roadStarts.get(j)<=road)i=j;
             double t=Math.min(1,Math.max(0,(road-roadStarts.get(i))/Math.max(.001,roadLengths.get(i))));
             Position p=new Position();p.id=b.id;p.point=coordinate(d);p.bearing=p.point.bearing(coordinate(d+5));
             p.nextStop=stops.optJSONObject((i+(t>.999?2:1))%stops.length()).optString("name");
-            p.movementAge=b.changes>0?Math.max(0,now-b.movedAt):-1;p.changes=b.changes;out.add(p);
+            p.movementAge=b.changes>0?Math.max(0,now-b.movedAt):-1;p.changes=b.changes;
+            p.observationAge=Math.max(0,now-b.seenAt);p.lastKnown=b.held||p.observationAge>=10;out.add(p);
         }out.sort(Comparator.comparing(p->p.id));return out;
     }
     void clear(){buses.clear();heldCount=0;}

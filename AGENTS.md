@@ -63,3 +63,17 @@ same tracking session. A transient request error must not clear still-fresh
 positions, and unchanged operator coordinates must never create fake movement.
 Version code 2 has already been uploaded to Google Play. Reuse the existing local
 upload key for release artifacts; never create another key or commit key material.
+
+## Explicit shuttle stability and stops-only map (2026-11-15)
+
+The user removed the shuttle route line from the home map; preserve the stop pins
+and vehicle layer without restoring a route overlay during future iOS syncs.
+ShuttleFeed validates source timestamps and owns each cancellable connection;
+ShuttleState rejects replayed/out-of-order snapshots; CircularTracker retains
+per-vehicle last good positions through brief omissions/outliers. Preserve those
+boundaries and the 20-second source-age expiry. Do not renew stale observations
+from repeated responses, invent motion for unchanged coordinates, or describe
+schematic estimates as GPS. Captured replay data belongs only in androidTest,
+never in production fallback code. Keep the existing registered development
+certificate when testing Kakao Maps; a newly generated debug certificate is not
+automatically authorized by the Android Kakao app.

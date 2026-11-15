@@ -33,6 +33,7 @@ android {
         targetSdk 36
         versionCode 3
         versionName '1.1.1'
+        testInstrumentationRunner 'org.chargajoe.chajajwo.ShuttleMapTestRunner'
         buildConfigField 'String', 'KAKAO_NATIVE_KEY', '"' + kakaoKey.replace('"', '') + '"'
         buildConfigField 'String', 'SUPABASE_URL', '"' + supabaseUrl.replace('"', '') + '"'
         buildConfigField 'String', 'SUPABASE_PUBLISHABLE_KEY', '"' + supabasePublishableKey.replace('"', '') + '"'
