@@ -25,15 +25,21 @@ jobs:
           DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$DEBUG_KEYSTORE" ]; then
-            mkdir -p "$HOME/.android"
-            printf '%s' "$DEBUG_KEYSTORE" | base64 --decode > "$HOME/.android/debug.keystore"
-            chmod 600 "$HOME/.android/debug.keystore"
+            mkdir -p .local "$HOME/.android"
+            printf '%s' "$DEBUG_KEYSTORE" | base64 --decode > .local/debug.keystore
+            chmod 600 .local/debug.keystore
+            cp .local/debug.keystore "$HOME/.android/debug.keystore"
           fi
       - run: python3 tools/check_parity.py
       - name: Verify Android map configuration
         if: github.event_name != 'pull_request'
         run: test -n "$KAKAO_ANDROID_NATIVE_KEY"
       - run: chmod +x ./gradlew && ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug bundleRelease
+      - name: Verify APK uses registered map certificate
+        if: github.event_name != 'pull_request'
+        run: |
+          signer=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | awk '/^Signer #1 certificate SHA-1 digest:/ {print $NF}')
+          test "$signer" = '2e6cd0bc254e3bde5b877c413c23c0e7dd603480'
       - uses: actions/upload-artifact@v4
         with:
           name: Android-iOS-main
