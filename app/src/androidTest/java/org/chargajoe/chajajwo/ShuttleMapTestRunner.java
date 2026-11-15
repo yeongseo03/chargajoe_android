@@ -48,6 +48,7 @@ public final class ShuttleMapTestRunner extends Instrumentation {
             capture("02-replay-six-vehicles-stops-only");passed.add("Six replay vehicle labels and 14 stop labels present; no SDK route line");
             assertNoConcealedVehicles();
             assertEveryVehicleRepresented();
+            assertRenderedVehicles();
 
             runOnMainSync(()->apply(new JSONArray()));SystemClock.sleep(250);assertSameLabels(original);
             runOnMainSync(()->{JSONArray rows=captured();try{rows.getJSONObject(0).put("y",341);}catch(Exception e){throw new RuntimeException(e);}apply(rows);});
@@ -84,6 +85,9 @@ public final class ShuttleMapTestRunner extends Instrumentation {
             // The SDK uploads icon textures asynchronously; capture the rendered recovery,
             // rather than only the Java label collection immediately after creation.
             assertEveryVehicleRepresented();
+            Map<String,Label> recovered=labels();
+            for(String id:original.keySet())require(original.get(id)!=recovered.get(id),"Expired native label must not be reused: "+id);
+            assertRenderedVehicles();
             capture("07-replay-recovered");passed.add("Fresh observations recover after expiry");
             result.putString("status","passed");result.putStringArrayList("checks",new ArrayList<>(passed));
             result.putString("limits","Vehicle scenarios use captured test-only schematic fixtures; real GPS and weekday operation were not field-tested.");
@@ -143,6 +147,36 @@ public final class ShuttleMapTestRunner extends Instrumentation {
             return shown;
         });
         for(String id:counts.keySet())require(visibility.get(id)==(counts.get(id)>0),"Group visibility must match its count: "+id);
+    }
+    @SuppressWarnings("unchecked") private void assertRenderedVehicles(){
+        List<int[]> samples=onMain(()->{
+            List<int[]> points=new ArrayList<>();int[] origin=new int[2];home.mapBox.getLocationOnScreen(origin);
+            Map<String,Integer> counts=(Map<String,Integer>)get(home,"vehicleCounts");
+            KakaoMap map=(KakaoMap)get(home,"map");
+            for(Map.Entry<String,Label> entry:labelsUnsafe().entrySet()){
+                int count=counts.getOrDefault(entry.getKey(),0);if(count==0)continue;
+                android.graphics.Point point=map.toScreenPoint(entry.getValue().getPosition());
+                int span=count>1?home.vehicleIcon(count).getWidth()/2-activity.dp(8):activity.dp(14);
+                points.add(new int[]{origin[0]+point.x,origin[1]+point.y,span});
+            }
+            return points;
+        });
+        Bitmap screenshot=getUiAutomation().takeScreenshot();require(screenshot!=null,"Rendered vehicle screenshot unavailable");
+        try{
+            for(int[] point:samples)require(blueNear(screenshot,point[0]-point[2],point[1])&&blueNear(screenshot,point[0]+point[2],point[1]),
+                "Vehicle exists in Java but its native icon/count is missing at "+point[0]+","+point[1]);
+        }finally{screenshot.recycle();}
+    }
+    private boolean blueNear(Bitmap image,int x,int y){
+        int expected=UiActivity.BLUE;
+        for(int dx=-2;dx<=2;dx++)for(int dy=-2;dy<=2;dy++){
+            int px=x+dx,py=y+dy;if(px<0||py<0||px>=image.getWidth()||py>=image.getHeight())continue;
+            int color=image.getPixel(px,py);
+            if(Math.abs(android.graphics.Color.red(color)-android.graphics.Color.red(expected))<25
+                &&Math.abs(android.graphics.Color.green(color)-android.graphics.Color.green(expected))<25
+                &&Math.abs(android.graphics.Color.blue(color)-android.graphics.Color.blue(expected))<25)return true;
+        }
+        return false;
     }
     private interface Value<T>{T get();}
     @SuppressWarnings("unchecked") private <T>T onMain(Value<T> value){

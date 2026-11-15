@@ -388,12 +388,14 @@ final class HomeMap implements LocationListener,SensorEventListener {
             for(CircularTracker.Position p:positions){Point screen=map.toScreenPoint(LatLng.from(p.point.lat,p.point.lng));if(screen!=null)projected.add(new ShuttleMarkerLayout.Marker(p.id,screen.x,screen.y,screen.x>=0&&screen.x<=mapBox.getWidth()&&screen.y>=top.getBottom()&&screen.y<=visibleBottom));}
             Map<String,Integer> counts=ShuttleMarkerLayout.counts(projected,a.dp(40),count->vehicleIcon(count).getWidth(),a.dp(4));
             Set<String> seen=new HashSet<>();for(CircularTracker.Position p:positions){
-                seen.add(p.id);Label label=vehicles.get(p.id);if(label==null){label=vehicleLayer.addLabel(LabelOptions.from("bus:"+p.id,LatLng.from(p.point.lat,p.point.lng)).setStyles(LabelStyle.from(vehicleIcon(1)).setApplyDpScale(false).setAnchorPoint(.5f,.5f)).setRank(10000).setTag("bus:"+p.id).setClickable(true));vehicles.put(p.id,label);vehicleCounts.put(p.id,1);}
+                int count=counts.getOrDefault(p.id,1);
+                // Native creation is asynchronous. Give each new incarnation its own SDK ID
+                // and its final appearance up front, before issuing any later updates.
+                seen.add(p.id);Label label=vehicles.get(p.id);if(label==null){label=vehicleLayer.addLabel(LabelOptions.from(LatLng.from(p.point.lat,p.point.lng)).setStyles(LabelStyle.from(vehicleIcon(Math.max(1,count))).setApplyDpScale(false).setAnchorPoint(.5f,.5f)).setVisible(count>0).setRank(10000).setTag("bus:"+p.id).setClickable(true));vehicles.put(p.id,label);vehicleCounts.put(p.id,count);vehiclePoints.put(p.id,p.point);}
                 CircularTracker.Point previous=vehiclePoints.get(p.id);
                 // Reuse each label, and leave stationary labels alone. No SDK animation is
                 // restarted by the render loop, and the upright bus icon stays legible.
                 if(previous==null||previous.distance(p.point)>.01){label.moveTo(LatLng.from(p.point.lat,p.point.lng),0);vehiclePoints.put(p.id,p.point);}
-                int count=counts.getOrDefault(p.id,1);
                 if(!Objects.equals(vehicleCounts.get(p.id),count)){
                     if(count>0)label.changeStyles(LabelStyles.from(LabelStyle.from(vehicleIcon(count)).setApplyDpScale(false).setAnchorPoint(.5f,.5f)),false);
                     vehicleCounts.put(p.id,count);

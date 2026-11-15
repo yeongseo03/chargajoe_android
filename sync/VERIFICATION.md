@@ -27,13 +27,22 @@ errors, 31 warnings); bundleRelease. Android build workflow run 43690583524 also
 passed these checks and the finished-APK certificate check. The AAB is an unsigned
 verification artifact; no Play upload was performed.
 
-Native runtime run 43691494970 passed eight scenario groups on API 36 Google APIs
+Native runtime run 43691494970 passed eight SDK-state scenario groups on API 36 Google APIs
 x86_64 with native Kakao Maps. It checked six vehicle identities, the shared
 three-vehicle count, 14 stops and zero route lines, omitted/outlier/error responses,
 filter/lifecycle round trips, actual SDK coordinate movement, expiry and recovery.
 The crash buffer was empty. Reviewed screenshots and the instrumentation output
 are under screenshots/2026-11-15-shuttle-visibility/. The initial screenshot can
 precede basemap tile loading; later captures and Appetize showed map tiles.
+
+Subsequent screenshot review caught an additional recovery gap: a Java label
+collection/visible flag can be correct before the native engine has drawn its
+icons. Reusing a removed vehicle's native ID and immediately mutating the new
+label also crosses asynchronous SDK creation. A recovered vehicle now gets a
+fresh SDK-generated ID and its final bitmap/visibility in LabelOptions; its public
+vehicle ID/tag and fresh-session Label object remain stable. The runner now checks
+actual blue icon pixels for every visible representative on initial display and
+recovery, in addition to counts, coordinates and object identity.
 
 The registered 48f25cc APK was also uploaded and launched in Appetize as build
 b_vpag5czjariujjawfo2jvvph7u. Public DEBUG preview opened the real map, stops and
