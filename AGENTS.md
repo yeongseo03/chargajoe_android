@@ -63,6 +63,9 @@ same tracking session. A transient request error must not clear still-fresh
 positions, and unchanged operator coordinates must never create fake movement.
 Version code 2 has already been uploaded to Google Play. Reuse the existing local
 upload key for release artifacts; never create another key or commit key material.
+The latest locally prepared signed bundle is 1.1.2 (version code 4), created on
+2026-11-15. Bundle generation does not imply Play upload; use a higher version
+code for the next separately prepared release.
 
 ## Explicit shuttle stability and stops-only map (2026-11-15)
 
