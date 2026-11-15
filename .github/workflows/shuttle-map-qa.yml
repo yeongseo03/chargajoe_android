@@ -49,10 +49,12 @@ jobs:
         run: |
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd -n shuttle-qa -k 'system-images;android-36;google_apis;x86_64' --force
+          sed -i '/^disk.dataPartition.size=/d' "$ANDROID_AVD_HOME/shuttle-qa.avd/config.ini"
+          printf '\ndisk.dataPartition.size=2G\n' >> "$ANDROID_AVD_HOME/shuttle-qa.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -qx shuttle-qa
           sudo chmod 666 /dev/kvm
           mkdir -p runtime-qa
-          "$ANDROID_HOME/emulator/emulator" -avd shuttle-qa -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan -dns-server 8.8.8.8 -memory 4096 > runtime-qa/emulator.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd shuttle-qa -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 2048 -gpu swiftshader -feature -Vulkan -dns-server 8.8.8.8 -memory 4096 > runtime-qa/emulator.log 2>&1 &
           timeout 180 adb wait-for-device
           timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
