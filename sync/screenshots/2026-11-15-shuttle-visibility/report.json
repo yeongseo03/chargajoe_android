@@ -1,0 +1,25 @@
+{
+  "commit": "d9774aa35f4e5804f98a4b71b577d4385225dd3c",
+  "android_main": "dc22cf39ecec784585a36230391dc2e3fa0608a1",
+  "version": "1.1.2",
+  "version_code": 5,
+  "build_run": 43697755954,
+  "native_run": 43697755963,
+  "unit_tests": 55,
+  "failures": 0,
+  "errors": 0,
+  "native_scenario_groups": 8,
+  "rendered_pixel_checks": [
+    "Initial four visible vehicle markers represent six vehicles",
+    "Recovered four visible vehicle markers represent six vehicles"
+  ],
+  "crash_buffer_bytes": 0,
+  "apk_sha256": "a3ade0a4d1ffab2810891da5a17cc381c7343dcd5a8359dafbb63896f5fafcb4",
+  "certificate_sha1": "2e6cd0bc254e3bde5b877c413c23c0e7dd603480",
+  "fixture": "Captured operator schematic observations; injected by androidTest only",
+  "limits": [
+    "No weekday vehicle field test",
+    "No physical device GPS test"
+  ],
+  "appetize": "https://appetize.io/app/b_bbvu63lgexfnaacgtzowcr426i?params=%7B%22preview_content%22%3Atrue%7D&language=ko"
+}

@@ -1,68 +1,59 @@
 # Shuttle vehicle visibility follow-up — 2026-11-15
 
-Android branch: `codex/android-shuttle-visibility`. Integrated Android main
-718fc892bfb1, preserving the building/map overlay and existing shuttle stability.
-The previous iOS-only shuttle branch was removed at the user's request; this
-change targets the Android repository.
+Branch: `codex/android-shuttle-visibility`. Integrated Android main dc22cf39ecec,
+including version 1.1.2 (5), the building/map overlay and existing shuttle stability.
+The earlier iOS-only shuttle branch was removed at the user's request.
 
-The existing captured six-vehicle scenario has three vehicles at one schematic
-coordinate. Previously all six SDK labels existed, but three icons concealed each
-other. HomeMap now shows a count pill at an actual member coordinate. It groups
-using the final bitmap bounds, restores separate icons as the camera/vehicles
-move apart, and prefers a representative inside the usable map. Individual
-vehicle IDs, coordinates, label identity, source-age expiry, last-known status,
-stops-only rendering and detail-sheet vehicle listings remain intact.
+Six captured vehicles include three at one coordinate. The map now represents
+overlapping vehicles with a count pill, using final icon bounds and preferring a
+representative inside the usable map. Zooming/moving apart restores individual
+icons. Coordinates are not offset. Public IDs, stable labels while fresh, 14 stop
+pins, last-known status, source-age expiry and the stops-only map are preserved.
 
-The downloaded CI APK for 1105685 had certificate SHA-1
+Visual review also caught a recovery defect that Java label counts missed: after
+expiry, six Java labels could exist while only part of the fleet rendered.
+Recovered vehicles now use fresh SDK-generated native IDs and receive their final
+bitmap/visibility in LabelOptions before asynchronous creation. Redundant initial
+move/style/visibility mutations are avoided. The runner now checks actual icon
+pixels for every visible representative, initially and after expiry/recovery.
+
+The earlier 1105685 CI APK used certificate SHA-1
 `64caea97cadc72f3e402a979fa581be654c153c3`, differing from the registered map
 certificate. CI now restores the existing Secret into `.local/debug.keystore`,
-which build.gradle explicitly selects, and verifies the certificate of the
-finished APK. The 48f25cc APK was independently checked with apksigner: SHA-1
-`2e6cd0bc254e3bde5b877c413c23c0e7dd603480`, matching the registered development
-certificate. No new certificate or map key was generated.
+which Gradle explicitly selects, and checks the finished APK certificate. The
+final APK was independently verified with apksigner: SHA-1
+`2e6cd0bc254e3bde5b877c413c23c0e7dd603480`. No new key/certificate was generated.
 
-Fresh local checks after integration: tools/check_parity.py; 55 unit tests with
+Fresh local checks on the final source: tools/check_parity.py; 55 unit tests,
 zero failures/errors; assembleDebug; assembleDebugAndroidTest; lintDebug (zero
-errors, 31 warnings); bundleRelease. Android build workflow run 43690583524 also
-passed these checks and the finished-APK certificate check. The AAB is an unsigned
-verification artifact; no Play upload was performed.
+errors, 31 warnings); bundleRelease. CI Android build 43697755954 passed the same
+checks and the finished-APK certificate check. Local outputs were redirected to
+a disposable ASCII temporary directory after OneDrive locked an old test-result
+file. The AAB is an unsigned verification artifact; no Play upload was performed.
 
-Native runtime run 43691494970 passed eight SDK-state scenario groups on API 36 Google APIs
-x86_64 with native Kakao Maps. It checked six vehicle identities, the shared
-three-vehicle count, 14 stops and zero route lines, omitted/outlier/error responses,
-filter/lifecycle round trips, actual SDK coordinate movement, expiry and recovery.
-The crash buffer was empty. Reviewed screenshots and the instrumentation output
-are under screenshots/2026-11-15-shuttle-visibility/. The initial screenshot can
-precede basemap tile loading; later captures and Appetize showed map tiles.
+Native runtime run 43697755963 passed all eight scenario groups on API 36 Google
+APIs x86_64: six vehicle identities/counts, four actually rendered icons including
+the three-vehicle pill, 14 stops/zero route lines, omissions/outliers/errors,
+filter/lifecycle round trips, confirmed SDK movement, expiry and recovery. Pixel
+checks and reviewed screenshots confirm all four markers return after expiry.
+The crash buffer was empty. Evidence and report.json are in
+screenshots/2026-11-15-shuttle-visibility/.
 
-Subsequent screenshot review caught an additional recovery gap: a Java label
-collection/visible flag can be correct before the native engine has drawn its
-icons. Reusing a removed vehicle's native ID and immediately mutating the new
-label also crosses asynchronous SDK creation. A recovered vehicle now gets a
-fresh SDK-generated ID and its final bitmap/visibility in LabelOptions; its public
-vehicle ID/tag and fresh-session Label object remain stable. The runner now checks
-actual blue icon pixels for every visible representative on initial display and
-recovery, in addition to counts, coordinates and object identity.
+The disposable emulator uses one explicit AVD directory and a 2GB data partition.
+Initial QA setup failures came from mismatched default directories and a default
+12GB data partition larger than the hosted runner's free space.
 
-The registered 48f25cc APK was also uploaded and launched in Appetize as build
-b_vpag5czjariujjawfo2jvvph7u. Public DEBUG preview opened the real map, stops and
-shuttle status without signing into a production account. The device location
-permission was declined. Appetize's native screenshot download failed at its
-device host; the emulator screenshots provide the saved native evidence.
+Final debug APK: version 1.1.2 (5), source d9774aa35f4e, SHA-256
+`a3ade0a4d1ffab2810891da5a17cc381c7343dcd5a8359dafbb63896f5fafcb4`.
+Appetize build: b_bbvu63lgexfnaacgtzowcr426i. Public DEBUG preview does not sign
+into a production account or enable private RPCs.
 
-The disposable runner uses an explicit shared AVD directory and a 2GB data
-partition; default tool directories differed and the default 12GB partition
-exceeded hosted-runner free space. These setup failures were corrected before
-the successful runtime run. Capture of recovery waits for asynchronous SDK icon
-texture upload, in addition to checking the Java label state.
-
-Live route 41946 returned HTTP 200 and zero vehicles at
-2026-11-15T07:31:51.779Z. Captured vehicles stay exclusively in androidTest; no
-production simulation was added. Actual weekday bus movement and physical-device
-GPS remain unverified.
+Live route 41946 returned HTTP 200 and zero vehicles on November 15. Vehicle
+scenarios replay operator schematic observations solely through androidTest;
+production has no simulated source. Actual weekday movement and physical-device
+GPS remain unverified. The provider's schematic positions are not GPS fixes/ETA.
 
 ---
-
 # Signed Android release bundle 1.1.2 (5) — 2026-11-15
 
 The user explicitly requested versionCode 5 for the distribution AAB. versionName
