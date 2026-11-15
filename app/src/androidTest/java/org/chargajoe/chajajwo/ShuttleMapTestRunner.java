@@ -45,6 +45,7 @@ public final class ShuttleMapTestRunner extends Instrumentation {
             require(onMain(()->((KakaoMap)get(home,"map")).getRouteLineManager().getLayer().getAllRouteLines().length)==0,"No shuttle route line should be created");
             capture("02-replay-six-vehicles-stops-only");passed.add("Six replay vehicle labels and 14 stop labels present; no SDK route line");
             assertNoConcealedVehicles();
+            assertEveryVehicleRepresented();
 
             runOnMainSync(()->apply(new JSONArray()));SystemClock.sleep(250);assertSameLabels(original);
             runOnMainSync(()->{JSONArray rows=captured();try{rows.getJSONObject(0).put("y",341);}catch(Exception e){throw new RuntimeException(e);}apply(rows);});
@@ -78,6 +79,7 @@ public final class ShuttleMapTestRunner extends Instrumentation {
             capture("06-replay-expired-positions");passed.add("Stale positions expire and stop masquerading as live locations");
 
             runOnMainSync(()->apply(captured()));SystemClock.sleep(300);require(labels().size()==6,"Fresh feed must recover after expiry");
+            assertEveryVehicleRepresented();
             capture("07-replay-recovered");passed.add("Fresh observations recover after expiry");
             result.putString("status","passed");result.putStringArrayList("checks",new ArrayList<>(passed));
             result.putString("limits","Vehicle scenarios use captured test-only schematic fixtures; real GPS and weekday operation were not field-tested.");
@@ -126,6 +128,17 @@ public final class ShuttleMapTestRunner extends Instrumentation {
                 "Vehicles at the same coordinate conceal each other; show their count in a shared marker");
         }
         passed.add("Co-located vehicles are represented without concealing one another");
+    }
+    @SuppressWarnings("unchecked") private void assertEveryVehicleRepresented(){
+        Map<String,Integer> counts=onMain(()->new HashMap<>((Map<String,Integer>)get(home,"vehicleCounts")));
+        require(counts.values().stream().mapToInt(Integer::intValue).sum()==6,"Marker counts must represent all six vehicles");
+        require(counts.containsValue(3),"The three co-located vehicles must have a visible 3-vehicle marker");
+        Map<String,Boolean> visibility=onMain(()->{
+            Map<String,Boolean> shown=new HashMap<>();
+            for(Map.Entry<String,Label> entry:labelsUnsafe().entrySet())shown.put(entry.getKey(),entry.getValue().isShow());
+            return shown;
+        });
+        for(String id:counts.keySet())require(visibility.get(id)==(counts.get(id)>0),"Group visibility must match its count: "+id);
     }
     private interface Value<T>{T get();}
     @SuppressWarnings("unchecked") private <T>T onMain(Value<T> value){

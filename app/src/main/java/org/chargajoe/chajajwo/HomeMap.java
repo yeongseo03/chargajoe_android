@@ -24,6 +24,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
     private MapView mapView;private KakaoMap map;private LabelLayer layer,vehicleLayer;private View fallbackView;
     private final Map<String,Label> markers=new HashMap<>(),vehicles=new HashMap<>();
     private final Map<String,CircularTracker.Point> vehiclePoints=new HashMap<>();
+    private final Map<String,Integer> vehicleCounts=new HashMap<>();
     private final Map<String,JSONObject> records=new HashMap<>();
     private final Map<String,List<JSONObject>> questGroups=new HashMap<>();
     private final Map<String,Bitmap> icons=new HashMap<>();
@@ -94,7 +95,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
     void ensureMap(){
         if(loadedMap)return;loadedMap=true;if(BuildConfig.KAKAO_NATIVE_KEY.isEmpty()){fallback();return;}final int attempt=++mapGeneration;
         mapView.start(new MapLifeCycleCallback(){
-            public void onMapDestroy(){if(attempt!=mapGeneration)return;map=null;layer=null;vehicleLayer=null;markers.clear();vehicles.clear();vehiclePoints.clear();}
+            public void onMapDestroy(){if(attempt!=mapGeneration)return;map=null;layer=null;vehicleLayer=null;markers.clear();vehicles.clear();vehiclePoints.clear();vehicleCounts.clear();}
             public void onMapError(Exception e){android.util.Log.w("CampusMap","Map initialization failed",e);a.runOnUiThread(()->{if(attempt==mapGeneration&&!a.isDestroyed())fallback();});}
         },new KakaoMapReadyCallback(){
             public void onMapReady(KakaoMap ready){if(attempt!=mapGeneration||a.isDestroyed())return;map=ready;layer=map.getLabelManager().addLayer(LabelLayerOptions.from("campus").setCompetitionType(CompetitionType.None).setZOrder(100));
@@ -112,7 +113,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
     void clearFallback(){if(fallbackView!=null){mapBox.removeView(fallbackView);fallbackView=null;}}
     void retryMap(){
         ++mapGeneration;loadedMap=false;map=null;layer=null;vehicleLayer=null;user=null;moving=false;
-        markers.clear();vehicles.clear();vehiclePoints.clear();markerSizes.clear();connectors.clear();lines.invalidate();
+        markers.clear();vehicles.clear();vehiclePoints.clear();vehicleCounts.clear();markerSizes.clear();connectors.clear();lines.invalidate();
         MapView previous=mapView;previous.finish();mapBox.removeView(previous);
         mapView=new MapView(a);mapBox.addView(mapView,0,new FrameLayout.LayoutParams(-1,-1));
         clearFallback();
@@ -132,8 +133,16 @@ final class HomeMap implements LocationListener,SensorEventListener {
     void drawIcon(Canvas c,int resource,int color,float x,float y,float size){
         android.graphics.drawable.Drawable d=a.getDrawable(resource).mutate();d.setTint(color);d.setBounds((int)x,(int)y,(int)(x+size),(int)(y+size));d.draw(c);
     }
-    Bitmap vehicleIcon(){
-        String key="vehicle";if(icons.containsKey(key))return icons.get(key);int n=a.dp(40);Bitmap b=Bitmap.createBitmap(n,n,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);Paint p=new Paint(3);p.setColor(UiActivity.WHITE);c.drawCircle(n/2f,n/2f,a.dp(19),p);p.setColor(UiActivity.BLUE);c.drawCircle(n/2f,n/2f,a.dp(16),p);drawIcon(c,R.drawable.ic_bus_front,UiActivity.WHITE,a.dp(9),a.dp(9),a.dp(22));icons.put(key,b);return b;
+    Bitmap vehicleIcon(int count){
+        String key="vehicle:"+count;if(icons.containsKey(key))return icons.get(key);
+        Paint p=new Paint(3);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(a.dp(13));String text=count+"대";
+        int h=a.dp(40),w=count>1?Math.max(a.dp(64),(int)Math.ceil(p.measureText(text))+a.dp(38)):h;
+        Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);
+        p.setColor(UiActivity.WHITE);c.drawRoundRect(a.dp(1),a.dp(1),w-a.dp(1),h-a.dp(1),h/2f,h/2f,p);
+        p.setColor(UiActivity.BLUE);c.drawRoundRect(a.dp(4),a.dp(4),w-a.dp(4),h-a.dp(4),a.dp(16),a.dp(16),p);
+        drawIcon(c,R.drawable.ic_bus_front,UiActivity.WHITE,a.dp(count>1?7:9),a.dp(9),a.dp(22));
+        if(count>1){p.setColor(UiActivity.WHITE);c.drawText(text,a.dp(32),h/2f-(p.ascent()+p.descent())/2,p);}
+        icons.put(key,b);return b;
     }
     Bitmap placePin(int resource,String name,int color){
         String key="place:"+resource+name;if(icons.containsKey(key))return icons.get(key);Paint p=new Paint(3);p.setTextSize(a.dp(11));p.setTypeface(Typeface.DEFAULT_BOLD);int w=a.dp(30);if(!name.isEmpty())w=Math.max(w,(int)p.measureText(name)+a.dp(14));int h=a.dp(name.isEmpty()?32:54);Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);
@@ -325,13 +334,24 @@ final class HomeMap implements LocationListener,SensorEventListener {
     }
     final Runnable frame=new Runnable(){public void run(){if(!active)return;
         if(map!=null&&vehicleLayer!=null&&trackShuttle()){
-            Set<String> seen=new HashSet<>();for(CircularTracker.Position p:tracker.positions(SystemClock.elapsedRealtime()/1000.0)){
-                seen.add(p.id);Label label=vehicles.get(p.id);if(label==null){label=vehicleLayer.addLabel(LabelOptions.from("bus:"+p.id,LatLng.from(p.point.lat,p.point.lng)).setStyles(LabelStyle.from(vehicleIcon()).setApplyDpScale(false).setAnchorPoint(.5f,.5f)).setRank(10000).setTag("bus:"+p.id).setClickable(true));vehicles.put(p.id,label);}
+            List<CircularTracker.Position> positions=tracker.positions(SystemClock.elapsedRealtime()/1000.0);
+            List<ShuttleMarkerLayout.Marker> projected=new ArrayList<>();
+            int visibleBottom=sheet.getVisibility()==View.VISIBLE?sheet.getTop():mapBox.getHeight();
+            for(CircularTracker.Position p:positions){Point screen=map.toScreenPoint(LatLng.from(p.point.lat,p.point.lng));if(screen!=null)projected.add(new ShuttleMarkerLayout.Marker(p.id,screen.x,screen.y,screen.x>=0&&screen.x<=mapBox.getWidth()&&screen.y>=top.getBottom()&&screen.y<=visibleBottom));}
+            Map<String,Integer> counts=ShuttleMarkerLayout.counts(projected,a.dp(40),count->vehicleIcon(count).getWidth(),a.dp(4));
+            Set<String> seen=new HashSet<>();for(CircularTracker.Position p:positions){
+                seen.add(p.id);Label label=vehicles.get(p.id);if(label==null){label=vehicleLayer.addLabel(LabelOptions.from("bus:"+p.id,LatLng.from(p.point.lat,p.point.lng)).setStyles(LabelStyle.from(vehicleIcon(1)).setApplyDpScale(false).setAnchorPoint(.5f,.5f)).setRank(10000).setTag("bus:"+p.id).setClickable(true));vehicles.put(p.id,label);vehicleCounts.put(p.id,1);}
                 CircularTracker.Point previous=vehiclePoints.get(p.id);
                 // Reuse each label, and leave stationary labels alone. No SDK animation is
                 // restarted by the render loop, and the upright bus icon stays legible.
                 if(previous==null||previous.distance(p.point)>.01){label.moveTo(LatLng.from(p.point.lat,p.point.lng),0);vehiclePoints.put(p.id,p.point);}
-            }for(String id:new ArrayList<>(vehicles.keySet()))if(!seen.contains(id)){vehicles.remove(id).remove();vehiclePoints.remove(id);}
+                int count=counts.getOrDefault(p.id,1);
+                if(!Objects.equals(vehicleCounts.get(p.id),count)){
+                    if(count>0)label.changeStyles(LabelStyles.from(LabelStyle.from(vehicleIcon(count)).setApplyDpScale(false).setAnchorPoint(.5f,.5f)),false);
+                    vehicleCounts.put(p.id,count);
+                }
+                if(count==0){if(label.isShow())label.hide();}else if(!label.isShow())label.show();
+            }for(String id:new ArrayList<>(vehicles.keySet()))if(!seen.contains(id)){vehicles.remove(id).remove();vehiclePoints.remove(id);vehicleCounts.remove(id);}
             // Prune expired labels before exposing the layer on return from a pause/filter.
             if(!vehicleLayer.isVisible())vehicleLayer.setVisible(true);
         }long now=SystemClock.elapsedRealtime();if(now-lastSummaryAt>=1000){lastSummaryAt=now;shuttleSummary();}if(moving)layoutMarkers();clock.postDelayed(this,50);
