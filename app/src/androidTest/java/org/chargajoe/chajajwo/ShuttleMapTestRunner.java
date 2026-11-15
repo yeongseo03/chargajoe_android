@@ -25,9 +25,11 @@ public final class ShuttleMapTestRunner extends Instrumentation {
     private long snapshotSequence;
     private File output;
     private final List<String> passed=new ArrayList<>();
+    private boolean mapFeatures;
 
-    @Override public void onCreate(Bundle arguments){super.onCreate(arguments);start();}
+    @Override public void onCreate(Bundle arguments){super.onCreate(arguments);mapFeatures=arguments!=null&&"maps".equals(arguments.getString("scenario"));start();}
     @Override public void onStart(){
+        if(mapFeatures){MapFeatureScenarios.run(this);return;}
         Bundle result=new Bundle();
         try{
             output=new File(getTargetContext().getExternalFilesDir(null),"shuttle-qa");output.mkdirs();

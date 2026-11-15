@@ -1,0 +1,72 @@
+{
+  "repository": "myunlee133-beep/charg_a_joe_app",
+  "purpose": "Explicit native Android port of iOS PRs #14–#16; not a main baseline advance",
+  "pull_requests": [
+    {
+      "number": 14,
+      "commit": "9351fb50a4ba77fd2fa27eb8e5ce4d7be3371368",
+      "url": "https://github.com/myunlee133-beep/charg_a_joe_app/pull/14",
+      "files": {
+        "ios/Chajajwo/BuildingDirectionsView.swift": "b84de40065101fe713a7cd20069333356ca349a65e6f3df2e4bf3472e9c87874",
+        "ios/Chajajwo/CampusBuildings.swift": "9c6df9bdff5ef4fa85413494999deb6349ba6bd954a9f02c6954ccb3e2bb639b",
+        "ios/Chajajwo/Core/DirectionsURL.swift": "85a7f9166f0ff352a86fb96c1120fbb0ae46f275109cecc3f56064b9322dc568",
+        "ios/Chajajwo/DirectionsView.swift": "b84aa9463cb244c5a459a8121a15915f31daab91c469001301d15365bcf71734",
+        "ios/Chajajwo/HomeView.swift": "0488e507b8544174d63b228495c0df12cdbad934ca0a228ce06e7c0fff21f1c9",
+        "ios/Chajajwo/Models.swift": "c69a5d05fbf3b6cd31f8f7a3b4709fa9d8fe1863f003371de9dfb8c12204f20c",
+        "ios/Chajajwo/QuestViews.swift": "e79c473c18bf34d4fd44b801fe1d9455ee5143f9981dddbb9c2ebce4fc37f86a",
+        "ios/Chajajwo/SheetView.swift": "94bdd58b18dbeced792b86933c91ba5caaa23d465d0cf507dd8f6596a4ee55e2",
+        "ios/Tests/CampusCoreTests/DirectionsURLTests.swift": "34433ed95868e7531adc68f20119ed0084e4dd51e2587a8cd28873eef923985d"
+      }
+    },
+    {
+      "number": 15,
+      "commit": "47346a61d85fa4dbbe8d8851de37d4252ce81490",
+      "url": "https://github.com/myunlee133-beep/charg_a_joe_app/pull/15",
+      "files": {
+        "ios/Chajajwo/CampusBuildings.swift": "e65ae7c547c68d096f706c761cd27ef06d435692e6a780421c63652ee8b00012",
+        "ios/Chajajwo/Components.swift": "9c94c82a35d5333a0cd10b63d928ddc0b5ed0c84a9cbb3b60c32ea2abbd7ab29",
+        "ios/Chajajwo/Core/MapMarkerLayout.swift": "ff4c16c89d4c1c8acd7adda0c356545caa63f58be353876ad0479e92331bd0a2",
+        "ios/Chajajwo/HomeView.swift": "9ea0a863222a0d200fe2ef8e7fc08144533f98458c9546c7585bac279888bf29",
+        "ios/Chajajwo/KakaoMapView.swift": "c062fd2eb58389420f97f4270853decd073ceb2ce67c60f9698d84cca5dc9929",
+        "ios/Tests/BuildingMapUITests/BuildingMapUITests.swift": "6c6674420c4ee05f25b396c1074bfa149f894bcb852347c251da6e38dc4807f3",
+        "ios/Tests/CampusCoreTests/MapMarkerLayoutTests.swift": "09b2058dbce3e8b0e0919c8ecfd5887169173eaf12249a2949f63b37309c18b0"
+      }
+    },
+    {
+      "number": 16,
+      "commit": "72cdd708dad1109faa8c2c58c26d237dc90775cf",
+      "url": "https://github.com/myunlee133-beep/charg_a_joe_app/pull/16",
+      "files": {
+        "ios/Chajajwo/CampusBuildings.swift": "fb1e784ee8c0803c419645a92c6a96dbce67c791512a55af476458c7c9c508c9",
+        "ios/Chajajwo/HomeView.swift": "700ca92a6763ed987843ba6b92eecdf6ea791ad8051f38f139705ffe2aa2e384",
+        "ios/Chajajwo/KakaoMapView.swift": "14d924ca6734c37299eba0c8de6d521ffec15cfc85a1d1d4e42ea5189cf29232",
+        "ios/Chajajwo/Resources/campus_buildings.json": "e92417c5e9e1f94efeb76deb0bd723068a8ea852b6e31bc6682e38f899583b31",
+        "docs/building-details.md": "4e89d8fd681b2ecbb824bf0d658c89f74797968e0da548da613f8daba0693218",
+        "ios/Tests/BuildingCatalogChecks/main.swift": "b5508b75dbe4673728ab98f444aeefd239a283beb620c6d026c760d0ca142d4f"
+      }
+    }
+  ],
+  "resource_overrides": {
+    "campus_buildings.json": {
+      "pr": 16,
+      "path": "ios/Chajajwo/Resources/campus_buildings.json"
+    }
+  },
+  "native_features": [
+    "BuildingCatalog.java",
+    "BuildingHitTest.java",
+    "BuildingDetails.java",
+    "DirectionsURL.java",
+    "DirectionsActivity.java",
+    "DirectionsPlannerActivity.java",
+    "HomeMap.java"
+  ],
+  "resolution": [
+    "PR 15 bounded map/POI selection and filter preservation",
+    "PR 16 offline building/facility information and search",
+    "PR 14 in-app directions and building-to-building planner",
+    "Preserve Android shuttle stability and stops-only map"
+  ],
+  "verification": "sync/VERIFICATION.md",
+  "implemented_on": "2026-11-15"
+}

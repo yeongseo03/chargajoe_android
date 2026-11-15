@@ -1,3 +1,83 @@
+# Native Android port of iOS PRs #14–#16 — 2026-11-15
+
+Android base: ffb2eb5. The user explicitly requested the three iOS PRs and merging
+their native equivalents into Android main. These are separate unmerged PR heads;
+the general iOS main baseline remains 4ea2e739522b and the account overlay remains.
+sync/map-features.json pins the exact source revisions and the enriched resource
+override. References under upstream-features/maps are evidence, not Android code.
+
+| Source PR | Revision | Native behavior |
+| --- | --- | --- |
+| #14 | 9351fb50a4ba | Shared in-app directions, offline building endpoint picker, swap and walking/transit/car selection |
+| #15 | 47346a61d85f | Native building/POI taps, selected marker/card, filter preservation and usable map viewport |
+| #16 | 72cdd708dad1 | 251 offline building records, 646 facility entries, contact/usage/accessibility/notice/source information |
+
+The combined implementation retains PR #15's stricter 32dp AND 45m hit test at
+zoom 15+, native POI matching within 45m, stable tie handling and preservation of
+Food/Shuttle filters. Existing custom markers retain their precise native click
+handlers. Search closes a previous quest preview and also searches English names
+and published facilities. Optional details and absent building numbers remain
+readable for a legacy catalog. Existing building IDs and geographic coordinates
+are unchanged; the source's corrected 901 residence name is retained.
+
+Building cards scroll through floor facilities, usage/contact information,
+accessibility registrations, dated notices and official sources. They retain
+linked dining actions and OpenStreetMap attribution. Enlarging a card reserves
+100dp of visible map below the search controls, moves the controls into a compact
+row when necessary and re-centers after the SDK confirms its padding change.
+This callback is needed because moving the camera before the asynchronous padding
+update could place the selected building behind the expanded card.
+
+Building, dining and shuttle-stop directions use DirectionsActivity. Only official
+Kakao/Daum map hosts may navigate there; legacy HTTP map links upgrade to HTTPS.
+External app/store schemes, unrelated/lookalike domains, user-info URLs and
+unexpected ports are blocked. The browser has no native JavaScript bridge; file
+and content access are disabled, cookies are disabled during the browser session,
+and visited map origins' DOM storage/cache are cleared on disposal. The official
+Kakao landing page is preserved. Native tests physically select its visible
+continue-without-install link and reach m.map.kakao.com without an external app.
+Phone actions use ACTION_DIAL. Instrumentation intercepts that intent; it never
+places a real call. The planner rejects identical/invalid endpoints and preserves
+both endpoint names and transport through the official web redirect.
+
+Ran: check_parity.py; 49 unit tests, zero failures/errors; assembleDebug;
+assembleDebugAndroidTest; lintDebug with zero errors; bundleRelease. The bundle
+is an unsigned verification build. CI also builds the separate test APK.
+
+Ran: seven native map/directions scenario groups at 402dp/font 1.0 and at
+320dp/font 1.3 (API 36 Google APIs x86_64/ARM64 native bridge, SwiftShader).
+They cover a real SDK touch at the same building used by the iOS UI test,
+expanded-card viewport/control placement, replacing a quest card via facility
+search, offline floor data, phone intent, museum notice, planner selection/swap/
+transport, in-app web continuation, blocked app schemes, injected HTTP-error
+retry and closing. Seven existing shuttle regression groups also passed: stable
+labels through missing/outlier/error data, filter/lifecycle round trips, confirmed
+movement, expiry/recovery and zero route lines with all 14 stop pins retained.
+
+Native captures, scenario output, source-run references and report.json are under
+screenshots/2026-11-15-map-features/. iOS native artifacts were inspected from
+PR #14 run 43684204581, PR #15 run 43685586282 and PR #16 run 43685203516; all
+three artifact heads match the pins above. Representative originals accompany
+the Android captures. Header/card hierarchy, actions, floor rows, notices and
+planner controls were compared; platform rendering and the explicitly preserved
+Android five-tab/shuttle differences prevent a claim of pixel identity.
+
+Limits: the emulator's native basemap tile downloads remained unavailable, so
+native overlays, SDK coordinates and visible UI were checked independently.
+The web route page was reached, but real walking/navigation, real GPS, physical
+devices and API 26–35 runtime behavior were not field-tested. Backend/account/
+email/quest writes, iOS repository changes and Google Play publishing were not
+performed. No keys or signing material were replaced.
+
+```text
+python tools/check_parity.py
+gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug bundleRelease
+adb shell am instrument -w -e scenario maps org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
+adb shell am instrument -w org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
+```
+
+---
+
 # Stable shuttle observations and stops-only map — 2026-11-15
 
 Explicit Android request, based on Android main 8c5fb86. The iOS baseline,

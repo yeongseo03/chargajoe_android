@@ -1,0 +1,90 @@
+{
+  "date": "2026-11-15",
+  "android_base": "ffb2eb5",
+  "ios_main_baseline_unchanged": "4ea2e739522bdb434859b2720e772e4e9980e4a8",
+  "sources": [
+    {
+      "pr": 14,
+      "commit": "9351fb50a4ba77fd2fa27eb8e5ce4d7be3371368",
+      "reference_files": 9
+    },
+    {
+      "pr": 15,
+      "commit": "47346a61d85fa4dbbe8d8851de37d4252ce81490",
+      "reference_files": 7
+    },
+    {
+      "pr": 16,
+      "commit": "72cdd708dad1109faa8c2c58c26d237dc90775cf",
+      "reference_files": 6
+    }
+  ],
+  "unit_tests": {
+    "tests": 49,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 32
+  },
+  "gradle_passed": [
+    "testDebugUnitTest",
+    "assembleDebug",
+    "assembleDebugAndroidTest",
+    "lintDebug",
+    "bundleRelease"
+  ],
+  "native_scenarios": {
+    "maps_402dp_font100": "passed (7 groups)",
+    "maps_320dp_font130": "passed (7 groups)",
+    "shuttle_regression": "passed (7 groups)"
+  },
+  "native_environment": {
+    "api": 36,
+    "abi": "Google APIs x86_64 with ARM64 native bridge",
+    "gpu": "SwiftShader",
+    "default_pixels": [
+      804,
+      1748
+    ],
+    "narrow_pixels": [
+      640,
+      1380
+    ],
+    "density_dpi": 320
+  },
+  "catalog": {
+    "buildings": 251,
+    "facilities": 646,
+    "ids_and_coordinates": "unchanged"
+  },
+  "ios_reference_runs": [
+    {
+      "pr": 14,
+      "run": 43684204581,
+      "artifact": 14149278631
+    },
+    {
+      "pr": 15,
+      "run": 43685586282,
+      "artifact": 14149494712
+    },
+    {
+      "pr": 16,
+      "run": 43685203516,
+      "artifact": 14150007735
+    }
+  ],
+  "comparison": "Native source captures reviewed against Android card hierarchy, actions, floor rows, notices and planner. Five Android tabs and shuttle overrides intentionally retained; pixel identity is not certified.",
+  "web_check": "Physically clicked the official visible continue-without-install link; remained inside DirectionsActivity and reached m.map.kakao.com/actions/publicRoute with both buildings retained. No external app launched.",
+  "crash_buffer_empty": true,
+  "debug_apk_sha256": "b557c7e8775ac343154f430131f9ba36cd693f391c321edc1bcf12779871e355",
+  "limits": [
+    "Native basemap tile downloads were unavailable; overlays and SDK coordinates verified independently",
+    "No physical device, actual walking/GPS navigation or API 26–35 runtime test",
+    "No authenticated backend writes, phone calls, iOS changes or Play release",
+    "Release bundle is an unsigned build verification artifact"
+  ]
+}
