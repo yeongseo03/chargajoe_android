@@ -80,7 +80,9 @@ public final class ShuttleMapTestRunner extends Instrumentation {
             SystemClock.sleep(15000);require(labels().isEmpty(),"Expired vehicles must disappear after 20 seconds");
             capture("06-replay-expired-positions");passed.add("Stale positions expire and stop masquerading as live locations");
 
-            runOnMainSync(()->apply(captured()));SystemClock.sleep(300);require(labels().size()==6,"Fresh feed must recover after expiry");
+            runOnMainSync(()->apply(captured()));SystemClock.sleep(1800);require(labels().size()==6,"Fresh feed must recover after expiry");
+            // The SDK uploads icon textures asynchronously; capture the rendered recovery,
+            // rather than only the Java label collection immediately after creation.
             assertEveryVehicleRepresented();
             capture("07-replay-recovered");passed.add("Fresh observations recover after expiry");
             result.putString("status","passed");result.putStringArrayList("checks",new ArrayList<>(passed));
