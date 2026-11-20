@@ -331,7 +331,10 @@ final class HomeMap implements LocationListener,SensorEventListener {
         int clearHeight=view.getHeight()-top.getBottom()-(sheet.getVisibility()==View.VISIBLE?sheet.getHeight():0);boolean compact=clearHeight<a.dp(210);
         zoomControls.setOrientation(compact?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         zoomControls.getChildAt(1).setLayoutParams(new LinearLayout.LayoutParams(compact?a.dp(1):-1,compact?-1:a.dp(1)));
-        FrameLayout.LayoutParams zp=(FrameLayout.LayoutParams)zoomControls.getLayoutParams();zp.width=a.dp(compact?89:44);zp.height=a.dp(compact?44:89);zp.rightMargin=a.dp(compact?78:16);zp.bottomMargin=lp.bottomMargin+(compact?a.dp(4):a.dp(62));zoomControls.setLayoutParams(zp);
+        FrameLayout.LayoutParams zp=(FrameLayout.LayoutParams)zoomControls.getLayoutParams();zp.width=a.dp(compact?89:44);zp.height=a.dp(compact?44:89);zp.gravity=Gravity.RIGHT|Gravity.BOTTOM;zp.leftMargin=0;zp.rightMargin=a.dp(compact?78:16);zp.bottomMargin=lp.bottomMargin+(compact?a.dp(4):a.dp(62));
+        // Keep the horizontally centered selection clear of the compact controls.
+        if(compact&&view.getWidth()/2+a.dp(22)>view.getWidth()-zp.rightMargin-zp.width){zp.gravity=Gravity.LEFT|Gravity.BOTTOM;zp.leftMargin=a.dp(16);zp.rightMargin=0;}
+        zoomControls.setLayoutParams(zp);
         if(map!=null){
             boolean building=selectedKind.equals("building"),inset=filter==4||building;int bottom=inset&&sheet.getVisibility()==View.VISIBLE?sheet.getHeight():0,topInset=inset?top.getBottom()+(building?a.dp(12):0):0;
             boolean changed=topInset!=mapTopInset||bottom!=mapBottomInset;

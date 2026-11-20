@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -158,6 +159,10 @@ final class MapFeatureScenarios {
             JSONObject b=(JSONObject)get(home,"selected");Point p=map().toScreenPoint(LatLng.from(b.optDouble("latitude"),b.optDouble("longitude")));
             require(p.y>home.top.getBottom(),"Selected building is behind search controls");require(p.y<home.sheet.getTop(),"Selected building is behind detail sheet");
             LinearLayout zoom=(LinearLayout)get(home,"zoomControls");require(zoom.getTop()>=home.top.getBottom(),"Zoom controls overlap filters");require(zoom.getBottom()<=home.sheet.getTop(),"Zoom controls overlap sheet");
+            Rect marker=new Rect(p.x-activity.dp(18),p.y-activity.dp(44),p.x+activity.dp(18),p.y+activity.dp(2));
+            View locator=(View)get(home,"locate");
+            require(!Rect.intersects(marker,new Rect(zoom.getLeft(),zoom.getTop(),zoom.getRight(),zoom.getBottom())),"Zoom controls cover the selected marker");
+            require(!Rect.intersects(marker,new Rect(locator.getLeft(),locator.getTop(),locator.getRight(),locator.getBottom())),"Location control covers the selected marker");
             require(map().getRouteLineManager().getLayer().getAllRouteLines().length==0,"Shuttle route line was restored");
         });
     }
