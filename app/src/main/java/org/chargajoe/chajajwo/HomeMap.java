@@ -79,6 +79,9 @@ final class HomeMap implements LocationListener,SensorEventListener {
                 if(p.height!=height){p.height=height;sheet.setLayoutParams(p);}view.post(this::positionControls);
             }
         };view.addOnLayoutChangeListener(layout);top.addOnLayoutChangeListener(layout);
+        // A card can change height without changing either the root or header bounds.
+        // Reconcile after its real layout, not only the post made before that layout.
+        sheet.addOnLayoutChangeListener((v,left,upper,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->view.post(()->{positionControls();focusSelectedBuilding();}));
         renderFilters();renderSheet();
     }
     void renderFilters(){
@@ -115,7 +118,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
                 }));
                 // Resolve offline buildings for the entire viewport, including map
                 // surfaces that do not produce a terrain/POI-specific click.
-                map.setOnViewportClickListener((m,position,point)->clock.post(()->selectMapContent(position,point)));
+                map.setOnViewportClickListener((m,position,point)->clock.post(()->selectMapContent(position)));
                 // Padding changes are asynchronous in the SDK. Focus against the applied
                 // viewport, rather than the old viewport from before a card/keyboard resize.
                 map.setOnPaddingChangeListener(m->view.post(()->{
@@ -127,7 +130,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
                 // A cold start or display resize can deliver the native viewport after
                 // the first padding request. Retry against that confirmed viewport.
                 map.setOnViewportChangeListener((m,bounds)->view.post(()->{
-                    if(map!=m)return;mapTopInset=-1;mapBottomInset=-1;positionControls();
+                    if(map!=m)return;positionControls();focusSelectedBuilding();
                 }));
                 map.setOnCameraMoveStartListener((m,g)->moving=true);
                 map.setOnCameraMoveEndListener((m,p,g)->a.runOnUiThread(()->{moving=false;refreshMarkers();}));
@@ -265,8 +268,10 @@ final class HomeMap implements LocationListener,SensorEventListener {
         if(paddingRetries++>=12)return;
         map.setPadding(0,mapTopInset,0,mapBottomInset);clock.postDelayed(this,250);
     }};
-    private void selectMapContent(LatLng coordinate,PointF point){
+    private void selectMapContent(LatLng coordinate){
         if(!active||map==null||SystemClock.elapsedRealtime()-lastMapItemTapAt<250)return;
+        if(coordinate==null)return;Point point=map.toScreenPoint(coordinate);if(point==null)return;
+        // Project the touch and catalog through the same SDK camera/pixel space.
         float density=a.getResources().getDisplayMetrics().density;List<BuildingHitTest.Target> targets=new ArrayList<>();
         for(int i=0;i<a.campus.buildings.length();i++){
             JSONObject b=a.campus.buildings.optJSONObject(i);Point p=map.toScreenPoint(LatLng.from(b.optDouble("latitude"),b.optDouble("longitude")));
