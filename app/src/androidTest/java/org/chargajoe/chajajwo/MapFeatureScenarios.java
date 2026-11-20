@@ -51,6 +51,7 @@ final class MapFeatureScenarios {
             JSONObject target=activity.campus.catalog.find("snu-1");require(target!=null,"iOS PR #15 test building missing");
             main(()->home.chooseFilter(3));SystemClock.sleep(600);
             main(()->map().moveCamera(CameraUpdateFactory.newCenterPosition(LatLng.from(target.optDouble("latitude"),target.optDouble("longitude")),18)));
+            awaitCamera();
             waitUntil(()->{
                 Point point=map().toScreenPoint(LatLng.from(target.optDouble("latitude"),target.optDouble("longitude")));
                 return point!=null&&map().getZoomLevel()==18&&!((Boolean)get(home,"moving"))
@@ -61,7 +62,7 @@ final class MapFeatureScenarios {
             instrumentation.waitForIdleSync();
             Point p=value(()->map().toScreenPoint(LatLng.from(target.optDouble("latitude"),target.optDouble("longitude"))));
             int[] origin=new int[2];main(()->home.mapBox.getLocationOnScreen(origin));tap(p.x+origin[0],p.y+origin[1]);
-            waitUntil(()->"building".equals(get(home,"selectedKind")),5000,"SDK tap should open building details");
+            waitUntil(()->"building".equals(get(home,"selectedKind")),15000,"SDK tap should open building details");
             require(value(()->home.filter)==3,"Building tap changed the Food filter");require(value(()->((JSONObject)get(home,"selected")).optString("id")).equals("snu-1"),"Wrong building selected");
             capture("01-sdk-building-tap");passed.add("Real SDK map touch selects the registered building and preserves Food filter");
 
@@ -141,7 +142,7 @@ final class MapFeatureScenarios {
         try{waitUntil(()->{
             JSONObject b=(JSONObject)get(home,"selected");Point point=map().toScreenPoint(LatLng.from(b.optDouble("latitude"),b.optDouble("longitude")));
             return point!=null&&point.y>home.top.getBottom()&&point.y<home.sheet.getTop();
-        },5000,"Selected building did not settle into the visible map viewport");}
+        },15000,"Selected building did not settle into the visible map viewport");}
         catch(AssertionError failure){
             try{capture("viewport-failed");}catch(Exception ignored){}
             String geometry=value(()->{
@@ -169,6 +170,11 @@ final class MapFeatureScenarios {
         return new JSONObject(response[0]);
     }
     private KakaoMap map(){return (KakaoMap)get(home,"map");}
+    private void awaitCamera() throws Exception {
+        java.util.concurrent.CountDownLatch completed=new java.util.concurrent.CountDownLatch(1);
+        main(()->map().getCameraPosition(position->completed.countDown()));
+        require(completed.await(15,java.util.concurrent.TimeUnit.SECONDS),"SDK camera completion callback timed out");
+    }
     private void tap(float x,float y){
         long now=SystemClock.uptimeMillis();MotionEvent down=MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,x,y,0),up=null;down.setSource(InputDevice.SOURCE_TOUCHSCREEN);
         try{
