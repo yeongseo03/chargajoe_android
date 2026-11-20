@@ -24,6 +24,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.kakao.vectormap.KakaoMap;
 import com.kakao.vectormap.LatLng;
+import com.kakao.vectormap.MapView;
 import com.kakao.vectormap.camera.CameraUpdateFactory;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -56,6 +57,8 @@ final class MapFeatureScenarios {
                         &&Math.abs(point.x-home.mapBox.getWidth()/2)<activity.dp(4)
                         &&Math.abs(point.y-home.mapBox.getHeight()/2)<activity.dp(4);
             },15000,"SDK camera must settle before injecting a building touch");
+            waitUntil(()->activity.hasWindowFocus()&&((MapView)get(home,"mapView")).isResumed()&&map().isMapClickable(),15000,"Native map input readiness");
+            instrumentation.waitForIdleSync();
             Point p=value(()->map().toScreenPoint(LatLng.from(target.optDouble("latitude"),target.optDouble("longitude"))));
             int[] origin=new int[2];main(()->home.mapBox.getLocationOnScreen(origin));tap(p.x+origin[0],p.y+origin[1]);
             waitUntil(()->"building".equals(get(home,"selectedKind")),5000,"SDK tap should open building details");
@@ -123,6 +126,13 @@ final class MapFeatureScenarios {
             result.putString("limits","Native map overlays/coordinates were checked; basemap/network availability and actual route interaction after Kakao landing require separate field verification.");
             instrumentation.finish(Activity.RESULT_OK,result);
         }catch(Throwable failure){
+            try{result.putString("map_state",value(()->{
+                JSONObject target=activity.campus.catalog.find("snu-1");Point p=map().toScreenPoint(LatLng.from(target.optDouble("latitude"),target.optDouble("longitude")));
+                LatLng inverse=p==null?null:map().fromScreenPoint(p.x,p.y);
+                return "active="+get(home,"active")+", focus="+activity.hasWindowFocus()+", resumed="+((MapView)get(home,"mapView")).isResumed()
+                        +", clickable="+map().isMapClickable()+", selected="+get(home,"selectedKind")+", targetPoint="+p+", inverse="+inverse
+                        +", density="+activity.getResources().getDisplayMetrics().density+", mapScale="+map().getMapDpScale();
+            }));}catch(Throwable ignored){}
             try{capture("failure");}catch(Exception ignored){}
             android.util.Log.e("MapFeaturesQA","Map feature verification failed",failure);result.putString("status","failed");result.putString("error",android.util.Log.getStackTraceString(failure));instrumentation.finish(Activity.RESULT_CANCELED,result);
         }
