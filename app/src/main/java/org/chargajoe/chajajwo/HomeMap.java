@@ -74,6 +74,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
         zoomControls=a.column();zoomControls.setBackground(a.shape(UiActivity.WHITE,12));zoomControls.setElevation(a.dp(3));zoomControls.addView(a.iconButton(R.drawable.ic_plus,"지도 확대",UiActivity.TEAL,()->zoom(1)),new LinearLayout.LayoutParams(a.dp(44),a.dp(44)));a.divider(zoomControls,UiActivity.LINE);zoomControls.addView(a.iconButton(R.drawable.ic_minus,"지도 축소",UiActivity.TEAL,()->zoom(-1)),new LinearLayout.LayoutParams(a.dp(44),a.dp(44)));
         FrameLayout.LayoutParams zp=new FrameLayout.LayoutParams(a.dp(44),-2,Gravity.RIGHT|Gravity.BOTTOM);zp.setMargins(0,0,a.dp(16),a.dp(170));view.addView(zoomControls,zp);
         View.OnLayoutChangeListener layout=(v,left,upper,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->{
+            if(left==oldLeft&&upper==oldTop&&right==oldRight&&bottom==oldBottom)return;
             if(selectedKind.equals("building")){
                 FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)sheet.getLayoutParams();int height=buildingSheetHeight();
                 if(p.height!=height){p.height=height;sheet.setLayoutParams(p);}view.post(this::positionControls);
@@ -81,7 +82,10 @@ final class HomeMap implements LocationListener,SensorEventListener {
         };view.addOnLayoutChangeListener(layout);top.addOnLayoutChangeListener(layout);
         // A card can change height without changing either the root or header bounds.
         // Reconcile after its real layout, not only the post made before that layout.
-        sheet.addOnLayoutChangeListener((v,left,upper,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->view.post(()->{positionControls();focusSelectedBuilding();}));
+        sheet.addOnLayoutChangeListener((v,left,upper,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->{
+            if(left==oldLeft&&upper==oldTop&&right==oldRight&&bottom==oldBottom)return;
+            view.post(()->{positionControls();focusSelectedBuilding();});
+        });
         renderFilters();renderSheet();
     }
     void renderFilters(){
