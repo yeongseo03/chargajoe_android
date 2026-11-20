@@ -65,24 +65,39 @@ jobs:
           adb logcat -c
       - name: Exercise map and directions at 402dp
         run: |
-          adb shell am instrument -w -e scenario maps org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner | tee runtime-qa/maps-402.txt
-          adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/map-features-qa runtime-qa/maps-402
+          set +e
+          timeout --kill-after=10s 180s adb shell am instrument -w -e scenario maps org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner | tee runtime-qa/maps-402.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          timeout 30s adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/map-features-qa runtime-qa/maps-402 || true
+          adb shell am force-stop org.chargajoe.chajajwo
+          test "$status" -eq 0
           grep -q 'status=passed' runtime-qa/maps-402.txt
       - name: Exercise map and directions at 320dp with larger text
         if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
         run: |
           adb shell wm size 640x1748
           adb shell settings put system font_scale 1.3
-          adb shell am instrument -w -e scenario maps org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner | tee runtime-qa/maps-320-font130.txt
-          adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/map-features-qa runtime-qa/maps-320
+          set +e
+          timeout --kill-after=10s 180s adb shell am instrument -w -e scenario maps org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner | tee runtime-qa/maps-320-font130.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          timeout 30s adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/map-features-qa runtime-qa/maps-320 || true
+          adb shell am force-stop org.chargajoe.chajajwo
+          test "$status" -eq 0
           grep -q 'status=passed' runtime-qa/maps-320-font130.txt
       - name: Exercise shuttle regression
         if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
         run: |
           adb shell wm size 804x1748
           adb shell settings put system font_scale 1.0
-          adb shell am instrument -w org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner | tee runtime-qa/shuttle.txt
-          adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/shuttle-qa runtime-qa/shuttle
+          set +e
+          timeout --kill-after=10s 180s adb shell am instrument -w org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner | tee runtime-qa/shuttle.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          timeout 30s adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/shuttle-qa runtime-qa/shuttle || true
+          adb shell am force-stop org.chargajoe.chajajwo
+          test "$status" -eq 0
           grep -q 'status=passed' runtime-qa/shuttle.txt
       - name: Collect diagnostics
         if: always()

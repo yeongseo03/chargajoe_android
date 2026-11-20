@@ -47,6 +47,7 @@ final class MapFeatureScenarios {
         Bundle result=new Bundle();
         try{
             output=new File(instrumentation.getTargetContext().getExternalFilesDir(null),"map-features-qa");output.mkdirs();
+            File[] previous=output.listFiles();if(previous!=null)for(File file:previous)if(file.isFile()&&file.getName().endsWith(".png"))require(file.delete(),"Previous QA screenshot could not be cleared");
             activity=(MainActivity)instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(),MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("preview_content",true));
             waitUntil(()->activity.home!=null&&get(activity.home,"map")!=null,45000,"Native map readiness");home=activity.home;
             JSONObject target=activity.campus.catalog.find("snu-1");require(target!=null,"iOS PR #15 test building missing");
