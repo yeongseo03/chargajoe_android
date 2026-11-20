@@ -254,7 +254,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
         search.setText("");search.clearFocus();((android.view.inputmethod.InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
         renderSheet();refreshMarkers();restartShuttle();view.post(this::focusSelectedBuilding);
     }
-    private void focusSelectedBuilding(){if(active&&map!=null&&selectedKind.equals("building")&&selected!=null&&map.getPadding().getTop()==mapTopInset&&map.getPadding().getBottom()==mapBottomInset)map.moveCamera(CameraUpdateFactory.newCenterPosition(LatLng.from(selected.optDouble("latitude"),selected.optDouble("longitude")),Math.max(17,map.getZoomLevel())));}
+    private void focusSelectedBuilding(){if(active&&map!=null&&selectedKind.equals("building")&&selected!=null&&map.getPadding().getTop()==mapTopInset&&map.getPadding().getBottom()==mapBottomInset)map.moveCamera(CameraUpdateFactory.newCenterPosition(LatLng.from(selected.optDouble("latitude"),selected.optDouble("longitude")),Math.max(17,map.getZoomLevel())),CameraAnimation.from(300));}
     private final Runnable settlePadding=new Runnable(){public void run(){
         if(!active||map==null||mapTopInset<0||mapBottomInset<0)return;
         Padding applied=map.getPadding();

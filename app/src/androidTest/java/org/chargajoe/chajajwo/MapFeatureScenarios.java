@@ -139,7 +139,10 @@ final class MapFeatureScenarios {
             android.util.Log.e("MapFeaturesQA","Map feature verification failed",failure);result.putString("status","failed");result.putString("error",android.util.Log.getStackTraceString(failure));instrumentation.finish(Activity.RESULT_CANCELED,result);
         }
     }
-    private void checkViewport(){
+    private void checkViewport() throws Exception {
+        waitUntil(()->map().getPadding().getTop()==(Integer)get(home,"mapTopInset")
+                &&map().getPadding().getBottom()==(Integer)get(home,"mapBottomInset"),15000,"SDK must acknowledge current card padding");
+        instrumentation.waitForIdleSync();awaitCamera();
         try{waitUntil(()->{
             JSONObject b=(JSONObject)get(home,"selected");Point point=map().toScreenPoint(LatLng.from(b.optDouble("latitude"),b.optDouble("longitude")));
             return point!=null&&point.y>home.top.getBottom()&&point.y<home.sheet.getTop();
