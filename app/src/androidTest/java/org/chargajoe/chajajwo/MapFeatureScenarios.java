@@ -160,8 +160,14 @@ final class MapFeatureScenarios {
     }
     private KakaoMap map(){return (KakaoMap)get(home,"map");}
     private void tap(float x,float y){
-        long now=SystemClock.uptimeMillis();MotionEvent down=MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,x,y,0),up=MotionEvent.obtain(now,now+80,MotionEvent.ACTION_UP,x,y,0);down.setSource(InputDevice.SOURCE_TOUCHSCREEN);up.setSource(InputDevice.SOURCE_TOUCHSCREEN);
-        try{instrumentation.getUiAutomation().injectInputEvent(down,true);instrumentation.getUiAutomation().injectInputEvent(up,true);}finally{down.recycle();up.recycle();}
+        long now=SystemClock.uptimeMillis();MotionEvent down=MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,x,y,0),up=null;down.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        try{
+            require(instrumentation.getUiAutomation().injectInputEvent(down,true),"Touch down was rejected");
+            SystemClock.sleep(100);
+            up=MotionEvent.obtain(now,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,x,y,0);up.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            require(instrumentation.getUiAutomation().injectInputEvent(up,true),"Touch up was rejected");
+            instrumentation.waitForIdleSync();
+        }finally{down.recycle();if(up!=null)up.recycle();}
     }
     private void capture(String name) throws Exception {Bitmap bitmap=instrumentation.getUiAutomation().takeScreenshot();require(bitmap!=null,"Screenshot missing");try(FileOutputStream file=new FileOutputStream(new File(output,name+".png"))){bitmap.compress(Bitmap.CompressFormat.PNG,100,file);}finally{bitmap.recycle();}}
     private interface Value<T>{T get();}
