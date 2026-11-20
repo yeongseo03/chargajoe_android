@@ -50,7 +50,13 @@ final class MapFeatureScenarios {
             JSONObject target=activity.campus.catalog.find("snu-1");require(target!=null,"iOS PR #15 test building missing");
             main(()->home.chooseFilter(3));SystemClock.sleep(600);
             main(()->map().moveCamera(CameraUpdateFactory.newCenterPosition(LatLng.from(target.optDouble("latitude"),target.optDouble("longitude")),18)));
-            SystemClock.sleep(1200);Point p=value(()->map().toScreenPoint(LatLng.from(target.optDouble("latitude"),target.optDouble("longitude"))));
+            waitUntil(()->{
+                Point point=map().toScreenPoint(LatLng.from(target.optDouble("latitude"),target.optDouble("longitude")));
+                return point!=null&&map().getZoomLevel()==18&&!((Boolean)get(home,"moving"))
+                        &&Math.abs(point.x-home.mapBox.getWidth()/2)<activity.dp(4)
+                        &&Math.abs(point.y-home.mapBox.getHeight()/2)<activity.dp(4);
+            },15000,"SDK camera must settle before injecting a building touch");
+            Point p=value(()->map().toScreenPoint(LatLng.from(target.optDouble("latitude"),target.optDouble("longitude"))));
             int[] origin=new int[2];main(()->home.mapBox.getLocationOnScreen(origin));tap(p.x+origin[0],p.y+origin[1]);
             waitUntil(()->"building".equals(get(home,"selectedKind")),5000,"SDK tap should open building details");
             require(value(()->home.filter)==3,"Building tap changed the Food filter");require(value(()->((JSONObject)get(home,"selected")).optString("id")).equals("snu-1"),"Wrong building selected");
@@ -116,13 +122,27 @@ final class MapFeatureScenarios {
             result.putString("status","passed");result.putStringArrayList("checks",passed);result.putString("last_web_url",current);
             result.putString("limits","Native map overlays/coordinates were checked; basemap/network availability and actual route interaction after Kakao landing require separate field verification.");
             instrumentation.finish(Activity.RESULT_OK,result);
-        }catch(Throwable failure){android.util.Log.e("MapFeaturesQA","Map feature verification failed",failure);result.putString("status","failed");result.putString("error",android.util.Log.getStackTraceString(failure));instrumentation.finish(Activity.RESULT_CANCELED,result);}
+        }catch(Throwable failure){
+            try{capture("failure");}catch(Exception ignored){}
+            android.util.Log.e("MapFeaturesQA","Map feature verification failed",failure);result.putString("status","failed");result.putString("error",android.util.Log.getStackTraceString(failure));instrumentation.finish(Activity.RESULT_CANCELED,result);
+        }
     }
     private void checkViewport(){
-        waitUntil(()->{
+        try{waitUntil(()->{
             JSONObject b=(JSONObject)get(home,"selected");Point point=map().toScreenPoint(LatLng.from(b.optDouble("latitude"),b.optDouble("longitude")));
             return point!=null&&point.y>home.top.getBottom()&&point.y<home.sheet.getTop();
-        },5000,"Selected building did not settle into the visible map viewport");
+        },5000,"Selected building did not settle into the visible map viewport");}
+        catch(AssertionError failure){
+            try{capture("viewport-failed");}catch(Exception ignored){}
+            String geometry=value(()->{
+                JSONObject b=(JSONObject)get(home,"selected");Point point=map().toScreenPoint(LatLng.from(b.optDouble("latitude"),b.optDouble("longitude")));
+                return "point="+point+", headerBottom="+home.top.getBottom()+", sheetTop="+home.sheet.getTop()
+                        +", mapHeight="+home.mapBox.getHeight()+", viewport="+map().getViewport()
+                        +", padding="+map().getPadding().getTop()+"/"+map().getPadding().getBottom()
+                        +", expectedPadding="+get(home,"mapTopInset")+"/"+get(home,"mapBottomInset");
+            });
+            throw new AssertionError(failure.getMessage()+" ("+geometry+")",failure);
+        }
         main(()->{
             JSONObject b=(JSONObject)get(home,"selected");Point p=map().toScreenPoint(LatLng.from(b.optDouble("latitude"),b.optDouble("longitude")));
             require(p.y>home.top.getBottom(),"Selected building is behind search controls");require(p.y<home.sheet.getTop(),"Selected building is behind detail sheet");

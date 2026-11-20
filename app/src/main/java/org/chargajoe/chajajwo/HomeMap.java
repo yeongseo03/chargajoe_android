@@ -116,7 +116,12 @@ final class HomeMap implements LocationListener,SensorEventListener {
                 map.setOnMapClickListener((m,position,point,poi)->clock.post(()->selectMapContent(position,point)));
                 // Padding changes are asynchronous in the SDK. Focus against the applied
                 // viewport, rather than the old viewport from before a card/keyboard resize.
-                map.setOnPaddingChangeListener(m->a.runOnUiThread(HomeMap.this::focusSelectedBuilding));
+                map.setOnPaddingChangeListener(m->view.post(()->{if(map==m)focusSelectedBuilding();}));
+                // A cold start or display resize can deliver the native viewport after
+                // the first padding request. Retry against that confirmed viewport.
+                map.setOnViewportChangeListener((m,bounds)->view.post(()->{
+                    if(map!=m)return;mapTopInset=-1;mapBottomInset=-1;positionControls();
+                }));
                 map.setOnCameraMoveStartListener((m,g)->moving=true);
                 map.setOnCameraMoveEndListener((m,p,g)->a.runOnUiThread(()->{moving=false;refreshMarkers();}));
                 a.runOnUiThread(()->{if(attempt!=mapGeneration||a.isDestroyed())return;mapView.setContentDescription("서울대 캠퍼스 지도");clearFallback();zoomControls.setVisibility(View.VISIBLE);locate.setVisibility(View.VISIBLE);refreshMarkers();updateUser();positionControls();if(filter==4)view.post(HomeMap.this::showShuttleRoute);});
@@ -242,7 +247,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
         search.setText("");search.clearFocus();((android.view.inputmethod.InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
         renderSheet();refreshMarkers();restartShuttle();view.post(this::focusSelectedBuilding);
     }
-    private void focusSelectedBuilding(){if(map!=null&&selectedKind.equals("building")&&selected!=null&&map.getPadding().getTop()==mapTopInset&&map.getPadding().getBottom()==mapBottomInset)map.moveCamera(CameraUpdateFactory.newCenterPosition(LatLng.from(selected.optDouble("latitude"),selected.optDouble("longitude")),Math.max(17,map.getZoomLevel())),CameraAnimation.from(300));}
+    private void focusSelectedBuilding(){if(map!=null&&selectedKind.equals("building")&&selected!=null&&map.getPadding().getTop()==mapTopInset&&map.getPadding().getBottom()==mapBottomInset)map.moveCamera(CameraUpdateFactory.newCenterPosition(LatLng.from(selected.optDouble("latitude"),selected.optDouble("longitude")),Math.max(17,map.getZoomLevel())));}
     private void selectMapContent(LatLng coordinate,PointF point){
         if(!active||map==null||SystemClock.elapsedRealtime()-lastMapItemTapAt<250)return;
         float density=a.getResources().getDisplayMetrics().density;List<BuildingHitTest.Target> targets=new ArrayList<>();

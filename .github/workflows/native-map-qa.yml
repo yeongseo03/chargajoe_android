@@ -1,0 +1,102 @@
+name: Native map and shuttle QA
+on:
+  push:
+    branches: [main, codex/ios-main-2026-11-20]
+    paths: ['app/src/**', '.github/workflows/native-map-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      KAKAO_ANDROID_NATIVE_KEY: ${{ secrets.KAKAO_ANDROID_NATIVE_KEY }}
+      ANDROID_AVD_HOME: ${{ github.workspace }}/.local/avd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Restore registered development certificate
+        env:
+          DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KAKAO_ANDROID_NATIVE_KEY"
+          test -n "$DEBUG_KEYSTORE"
+          mkdir -p .local "$HOME/.android"
+          printf '%s' "$DEBUG_KEYSTORE" | base64 --decode > .local/debug.keystore
+          chmod 600 .local/debug.keystore
+          cp .local/debug.keystore "$HOME/.android/debug.keystore"
+          hash=$(keytool -exportcert -alias androiddebugkey -keystore .local/debug.keystore -storepass android | openssl sha1 -binary | openssl base64)
+          test "$hash" = 'LmzQvCVOO95bh3xBPCPA591gNIA='
+      - name: Build app and separate test APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest
+      - name: Install emulator image
+        timeout-minutes: 10
+        run: sdkmanager 'emulator' 'platform-tools' 'system-images;android-36;google_apis;x86_64'
+      - name: Prepare disposable emulator
+        timeout-minutes: 7
+        run: |
+          mkdir -p "$ANDROID_AVD_HOME" runtime-qa
+          echo no | avdmanager create avd -n native-map-qa -k 'system-images;android-36;google_apis;x86_64' --force
+          sed -i '/^disk.dataPartition.size=/d' "$ANDROID_AVD_HOME/native-map-qa.avd/config.ini"
+          printf '\ndisk.dataPartition.size=2G\n' >> "$ANDROID_AVD_HOME/native-map-qa.avd/config.ini"
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd native-map-qa -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 2048 -gpu swiftshader -feature -Vulkan -dns-server 8.8.8.8 -memory 4096 > runtime-qa/emulator.log 2>&1 &
+          timeout 180 adb wait-for-device
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+          adb shell wm size 804x1748
+          adb shell wm density 320
+          adb shell settings put system font_scale 1.0
+          adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb logcat -c
+      - name: Exercise map and directions at 402dp
+        run: |
+          adb shell am instrument -w -e scenario maps org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner | tee runtime-qa/maps-402.txt
+          grep -q 'status=passed' runtime-qa/maps-402.txt
+          adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/map-features-qa runtime-qa/maps-402
+      - name: Exercise map and directions at 320dp with larger text
+        run: |
+          adb shell wm size 640x1748
+          adb shell settings put system font_scale 1.3
+          adb shell am instrument -w -e scenario maps org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner | tee runtime-qa/maps-320-font130.txt
+          grep -q 'status=passed' runtime-qa/maps-320-font130.txt
+          adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/map-features-qa runtime-qa/maps-320
+      - name: Exercise shuttle regression
+        run: |
+          adb shell wm size 804x1748
+          adb shell settings put system font_scale 1.0
+          adb shell am instrument -w org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner | tee runtime-qa/shuttle.txt
+          grep -q 'status=passed' runtime-qa/shuttle.txt
+          adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/shuttle-qa runtime-qa/shuttle
+      - name: Collect diagnostics
+        if: always()
+        run: |
+          mkdir -p runtime-qa
+          timeout 30 adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/map-features-qa runtime-qa/latest-map || true
+          timeout 15 adb logcat -d > runtime-qa/logcat.txt || true
+          timeout 15 adb logcat -b crash -d > runtime-qa/crash.txt || true
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          for path in Path('runtime-qa').rglob('*.txt'):
+              text = path.read_text(errors='replace')
+              if os.environ.get('KAKAO_ANDROID_NATIVE_KEY'):
+                  text = text.replace(os.environ['KAKAO_ANDROID_NATIVE_KEY'], '[REDACTED]')
+              text = re.sub(r'eyJ[A-Za-z0-9_.-]+', '[REDACTED]', text)
+              path.write_text(text)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-map-runtime-qa
+          path: runtime-qa/
