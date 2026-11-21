@@ -41,6 +41,7 @@ final class MapFeatureScenarios {
     private final Instrumentation instrumentation;
     private MapFeatureScenarios(Instrumentation instrumentation){this.instrumentation=instrumentation;}
     private MainActivity activity;private HomeMap home;private File output;
+    private DirectionsActivity directions;private String touchInfo="none",linkInfo="none";
     private final ArrayList<String> passed=new ArrayList<>();
     static void run(Instrumentation instrumentation){new MapFeatureScenarios(instrumentation).run();}
     private void run(){
@@ -62,6 +63,7 @@ final class MapFeatureScenarios {
             },15000,"SDK camera must settle before injecting a building touch");
             waitUntil(()->activity.hasWindowFocus()&&((MapView)get(home,"mapView")).isResumed()&&map().isMapClickable(),15000,"Native map input readiness");
             instrumentation.waitForIdleSync();
+            Bitmap readyFrame=mapFrame();readyFrame.recycle();capture("00-map-before-tap");
             Point p=value(()->map().toScreenPoint(LatLng.from(target.optDouble("latitude"),target.optDouble("longitude"))));
             int[] origin=new int[2];main(()->home.mapBox.getLocationOnScreen(origin));tap(p.x+origin[0],p.y+origin[1]);
             waitUntil(()->"building".equals(get(home,"selectedKind")),15000,"SDK tap should open building details");
@@ -101,18 +103,28 @@ final class MapFeatureScenarios {
             IntentFilter externalFilter=new IntentFilter(Intent.ACTION_VIEW);for(String scheme:new String[]{"https","http","intent","kakaomap","market"})externalFilter.addDataScheme(scheme);
             ActivityMonitor external=instrumentation.addMonitor(externalFilter,new ActivityResult(Activity.RESULT_CANCELED,null),true);
             ActivityMonitor browserMonitor=instrumentation.addMonitor(DirectionsActivity.class.getName(),null,false);
-            main(()->find(planner.getWindow().getDecorView(),"경로 보기").performClick());DirectionsActivity directions=(DirectionsActivity)browserMonitor.waitForActivityWithTimeout(15000);instrumentation.removeMonitor(browserMonitor);
+            main(()->find(planner.getWindow().getDecorView(),"경로 보기").performClick());directions=(DirectionsActivity)browserMonitor.waitForActivityWithTimeout(15000);instrumentation.removeMonitor(browserMonitor);
             require(directions!=null,"In-app route browser did not open");waitUntil(()->directions.web!=null&&directions.web.getUrl()!=null,20000,"WebView navigation");SystemClock.sleep(1500);
             String current=value(()->directions.web.getUrl());require(DirectionsURL.inApp(current)!=null,"WebView left official map domains");
             require(value(()->directions.getIntent().getStringExtra("url")).contains("/by/traffic/"),"Route lost the chosen transport");
-            require(!value(()->directions.web.getSettings().getAllowFileAccess()),"WebView file access enabled");capture("07-in-app-directions");
+            require(!value(()->directions.web.getSettings().getAllowFileAccess()),"WebView file access enabled");
 
             // Follow the actual visible Kakao link; never synthesize or bypass its bridge URL.
-            long linkDeadline=SystemClock.elapsedRealtime()+10000;JSONObject link=null;
-            while(SystemClock.elapsedRealtime()<linkDeadline&&link==null){link=continueLink(directions.web);if(link==null)SystemClock.sleep(200);}
-            require(link!=null,"Kakao's visible continue-without-install link was unavailable");
-            double x=link.getDouble("x"),y=link.getDouble("y");int[] webOrigin=new int[2];main(()->directions.web.getLocationOnScreen(webOrigin));
-            tap((float)(webOrigin[0]+x*value(()->directions.web.getWidth())),(float)(webOrigin[1]+y*value(()->directions.web.getHeight())));
+            waitUntil(()->directions.web.getProgress()==100,20000,"Kakao landing page completion");
+            java.util.concurrent.CountDownLatch visual=new java.util.concurrent.CountDownLatch(1);
+            main(()->directions.web.postVisualStateCallback(1,new WebView.VisualStateCallback(){public void onComplete(long request){visual.countDown();}}));
+            require(visual.await(5,java.util.concurrent.TimeUnit.SECONDS),"WebView visual state was not committed");
+            long linkDeadline=SystemClock.elapsedRealtime()+10000;JSONObject link=null,previousLink=null;
+            while(SystemClock.elapsedRealtime()<linkDeadline){
+                JSONObject next=continueLink(directions.web);
+                if(next!=null&&previousLink!=null&&Math.abs(next.getDouble("screenX")-previousLink.getDouble("screenX"))<1
+                        &&Math.abs(next.getDouble("screenY")-previousLink.getDouble("screenY"))<1
+                        &&next.getString("url").equals(previousLink.getString("url"))){link=next;break;}
+                previousLink=next;SystemClock.sleep(250);
+            }
+            require(link!=null,"Kakao's visible continue-without-install link did not have stable bounds");
+            linkInfo=link.toString();capture("07-in-app-directions");
+            tap((float)link.getDouble("screenX"),(float)link.getDouble("screenY"));
             waitUntil(()->directions.web.getUrl()!=null&&"m.map.kakao.com".equals(Uri.parse(directions.web.getUrl()).getHost()),15000,"Kakao web route page did not stay in app");
             SystemClock.sleep(1000);current=value(()->directions.web.getUrl());capture("08-web-route-after-landing");
 
@@ -129,12 +141,15 @@ final class MapFeatureScenarios {
             result.putString("limits","Native map overlays/coordinates were checked; basemap/network availability and actual route interaction after Kakao landing require separate field verification.");
             instrumentation.finish(Activity.RESULT_OK,result);
         }catch(Throwable failure){
+            result.putStringArrayList("checks",passed);result.putString("touch",touchInfo);result.putString("continue_link",linkInfo);
+            try{if(directions!=null&&directions.web!=null)result.putString("last_web_url",value(()->directions.web.getUrl()));}catch(Throwable ignored){}
             try{result.putString("map_state",value(()->{
                 JSONObject target=activity.campus.catalog.find("snu-1");Point p=map().toScreenPoint(LatLng.from(target.optDouble("latitude"),target.optDouble("longitude")));
                 LatLng inverse=p==null?null:map().fromScreenPoint(p.x,p.y);
                 return "active="+get(home,"active")+", focus="+activity.hasWindowFocus()+", resumed="+((MapView)get(home,"mapView")).isResumed()
                         +", clickable="+map().isMapClickable()+", selected="+get(home,"selectedKind")+", targetPoint="+p+", inverse="+inverse
-                        +", density="+activity.getResources().getDisplayMetrics().density+", mapScale="+map().getMapDpScale();
+                        +", density="+activity.getResources().getDisplayMetrics().density+", mapScale="+map().getMapDpScale()
+                        +", engine="+((MapView)get(home,"mapView")).getEngineState();
             }));}catch(Throwable ignored){}
             try{capture("failure");}catch(Exception ignored){}
             android.util.Log.e("MapFeaturesQA","Map feature verification failed",failure);result.putString("status","failed");result.putString("error",android.util.Log.getStackTraceString(failure));instrumentation.finish(Activity.RESULT_CANCELED,result);
@@ -169,14 +184,24 @@ final class MapFeatureScenarios {
             require(!Rect.intersects(marker,new Rect(locator.getLeft(),locator.getTop(),locator.getRight(),locator.getBottom())),"Location control covers the selected marker");
             require(map().getRouteLineManager().getLayer().getAllRouteLines().length==0,"Shuttle route line was restored");
         });
+        awaitMarkerFrame();
     }
     private JSONObject number(String n){return activity.campus.catalog.all().stream().filter(b->n.equals(b.optString("number"))).findFirst().orElseThrow();}
     private JSONObject continueLink(WebView web) throws Exception {
-        String script="(function(){var a=Array.from(document.querySelectorAll('a,button')).find(function(e){return /설치없이\\s*지도보기/.test(e.textContent||'');});if(!a)return null;var r=a.getBoundingClientRect();var x=(r.left+r.width/2)/innerWidth,y=(r.top+r.height/2)/innerHeight;return r.width>0&&r.height>0&&x>0&&x<1&&y>0&&y<1?{x:x,y:y}:null;})()";
+        String script="(function(){if(document.readyState!=='complete')return null;var a=Array.from(document.querySelectorAll('a,button')).find(function(e){return /설치없이\\s*지도보기/.test(e.textContent||'');});if(!a)return null;var r=a.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,h=document.elementFromPoint(cx,cy);return r.width>0&&r.height>0&&cx>0&&cx<innerWidth&&cy>0&&cy<innerHeight&&h&&(h===a||a.contains(h))?{x:cx/innerWidth,y:cy/innerHeight,url:location.href,href:a.getAttribute('href'),vw:innerWidth,vh:innerHeight}:null;})()";
         String[] response=new String[1];java.util.concurrent.CountDownLatch completed=new java.util.concurrent.CountDownLatch(1);
         main(()->web.evaluateJavascript(script,result->{response[0]=result;completed.countDown();}));
         if(!completed.await(2,java.util.concurrent.TimeUnit.SECONDS)||response[0]==null||response[0].equals("null"))return null;
-        return new JSONObject(response[0]);
+        JSONObject link=new JSONObject(response[0]);
+        return value(()->{
+            if(web.isLayoutRequested()||directions.getWindow().getDecorView().isLayoutRequested())return null;
+            int[] origin=new int[2];web.getLocationOnScreen(origin);Rect visible=new Rect();if(!web.getGlobalVisibleRect(visible))return null;
+            try{
+                double x=origin[0]+link.getDouble("x")*web.getWidth(),y=origin[1]+link.getDouble("y")*web.getHeight();
+                if(!visible.contains((int)x,(int)y))return null;
+                return link.put("screenX",x).put("screenY",y).put("webWidth",web.getWidth()).put("webHeight",web.getHeight()).put("webTop",origin[1]);
+            }catch(Exception e){throw new RuntimeException(e);}
+        });
     }
     private KakaoMap map(){return (KakaoMap)get(home,"map");}
     private void awaitCamera() throws Exception {
@@ -185,14 +210,49 @@ final class MapFeatureScenarios {
         require(completed.await(15,java.util.concurrent.TimeUnit.SECONDS),"SDK camera completion callback timed out");
     }
     private void tap(float x,float y){
-        long now=SystemClock.uptimeMillis();MotionEvent down=MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,x,y,0),up=null;down.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        long now=SystemClock.uptimeMillis();
+        MotionEvent.PointerProperties pointer=new MotionEvent.PointerProperties();pointer.id=0;pointer.toolType=MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerCoords coords=new MotionEvent.PointerCoords();coords.x=x;coords.y=y;coords.pressure=1;coords.size=1;
+        MotionEvent.PointerProperties[] properties={pointer};MotionEvent.PointerCoords[] points={coords};
+        MotionEvent down=MotionEvent.obtain(now,now,MotionEvent.ACTION_DOWN,1,properties,points,0,0,1,1,0,0,InputDevice.SOURCE_TOUCHSCREEN,0),up=null;
+        touchInfo="x="+x+", y="+y+", tool=FINGER, duration=100ms";
         try{
             require(instrumentation.getUiAutomation().injectInputEvent(down,true),"Touch down was rejected");
             SystemClock.sleep(100);
-            up=MotionEvent.obtain(now,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,x,y,0);up.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            coords.pressure=0;up=MotionEvent.obtain(now,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,1,properties,points,0,0,1,1,0,0,InputDevice.SOURCE_TOUCHSCREEN,0);
             require(instrumentation.getUiAutomation().injectInputEvent(up,true),"Touch up was rejected");
             instrumentation.waitForIdleSync();
         }finally{down.recycle();if(up!=null)up.recycle();}
+    }
+    private Bitmap mapFrame() throws Exception {
+        android.view.SurfaceView surface=value(()->((MapView)get(home,"mapView")).getSurfaceView());
+        require(value(()->surface!=null&&surface.getWidth()>0&&surface.getHeight()>0&&surface.getHolder().getSurface().isValid()),"Native map surface is not ready");
+        Bitmap frame=Bitmap.createBitmap(value(surface::getWidth),value(surface::getHeight),Bitmap.Config.ARGB_8888);
+        java.util.concurrent.CountDownLatch complete=new java.util.concurrent.CountDownLatch(1);int[] status={-1};
+        main(()->android.view.PixelCopy.request(surface,frame,code->{status[0]=code;complete.countDown();},new android.os.Handler(android.os.Looper.getMainLooper())));
+        require(complete.await(5,java.util.concurrent.TimeUnit.SECONDS),"Native map frame timed out");
+        if(status[0]!=android.view.PixelCopy.SUCCESS){frame.recycle();throw new AssertionError("Native map frame copy failed: "+status[0]);}
+        return frame;
+    }
+    private void awaitMarkerFrame() throws Exception {
+        long end=SystemClock.elapsedRealtime()+15000;
+        while(SystemClock.elapsedRealtime()<end){
+            Bitmap frame=mapFrame();
+            try{
+                Point point=value(()->{JSONObject b=(JSONObject)get(home,"selected");return map().toScreenPoint(LatLng.from(b.optDouble("latitude"),b.optDouble("longitude")));});
+                if(point!=null){
+                    int found=0,left=Math.max(0,point.x-activity.dp(18)),right=Math.min(frame.getWidth(),point.x+activity.dp(18));
+                    int top=Math.max(0,point.y-activity.dp(44)),bottom=Math.min(frame.getHeight(),point.y);
+                    for(int y=top;y<bottom;y++)for(int x=left;x<right;x++){
+                        int c=frame.getPixel(x,y),r=android.graphics.Color.red(c),g=android.graphics.Color.green(c),b=android.graphics.Color.blue(c);
+                        if(r<125&&g>95&&g<190&&b>85&&b<185&&g-r>35&&Math.abs(g-b)<45)found++;
+                    }
+                    if(found>=activity.dp(8)*activity.dp(8))return;
+                }
+            }finally{frame.recycle();}
+            SystemClock.sleep(200);
+        }
+        throw new AssertionError("Selected building marker was not rendered in the native map surface");
     }
     private void capture(String name) throws Exception {Bitmap bitmap=instrumentation.getUiAutomation().takeScreenshot();require(bitmap!=null,"Screenshot missing");try(FileOutputStream file=new FileOutputStream(new File(output,name+".png"))){bitmap.compress(Bitmap.CompressFormat.PNG,100,file);}finally{bitmap.recycle();}}
     private interface Value<T>{T get();}
