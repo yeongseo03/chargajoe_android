@@ -1,0 +1,10 @@
+INSTRUMENTATION_RESULT: error=java.lang.AssertionError: Kakao web route page did not stay in app
+	at org.chargajoe.chajajwo.MapFeatureScenarios.waitUntil(MapFeatureScenarios.java:201)
+	at org.chargajoe.chajajwo.MapFeatureScenarios.run(MapFeatureScenarios.java:116)
+	at org.chargajoe.chajajwo.MapFeatureScenarios.run(MapFeatureScenarios.java:45)
+	at org.chargajoe.chajajwo.ShuttleMapTestRunner.onStart(ShuttleMapTestRunner.java:32)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2597)
+
+INSTRUMENTATION_RESULT: map_state=active=false, focus=false, resumed=false, clickable=true, selected=building, targetPoint=Point(985, 43), inverse=null, density=2.0, mapScale=0.6666667
+INSTRUMENTATION_RESULT: status=failed
+INSTRUMENTATION_CODE: 0

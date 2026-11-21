@@ -1,11 +1,13 @@
 {
   "repository": "myunlee133-beep/charg_a_joe_app",
-  "purpose": "Explicit native Android port of iOS PRs #14–#16; not a main baseline advance",
+  "purpose": "Native map features: PR #14 reconciled into main; PRs #15 and #16 remain explicit overlays",
   "pull_requests": [
     {
       "number": 14,
       "commit": "9351fb50a4ba77fd2fa27eb8e5ce4d7be3371368",
       "url": "https://github.com/myunlee133-beep/charg_a_joe_app/pull/14",
+      "merged_into_main": "f59bddc10b9cc19d060b6114a539c03b63b6a4c7",
+      "reconciliation_status": "verified",
       "files": {
         "ios/Chajajwo/BuildingDirectionsView.swift": "b84de40065101fe713a7cd20069333356ca349a65e6f3df2e4bf3472e9c87874",
         "ios/Chajajwo/CampusBuildings.swift": "9c6df9bdff5ef4fa85413494999deb6349ba6bd954a9f02c6954ccb3e2bb639b",
@@ -16,7 +18,8 @@
         "ios/Chajajwo/QuestViews.swift": "e79c473c18bf34d4fd44b801fe1d9455ee5143f9981dddbb9c2ebce4fc37f86a",
         "ios/Chajajwo/SheetView.swift": "94bdd58b18dbeced792b86933c91ba5caaa23d465d0cf507dd8f6596a4ee55e2",
         "ios/Tests/CampusCoreTests/DirectionsURLTests.swift": "34433ed95868e7531adc68f20119ed0084e4dd51e2587a8cd28873eef923985d"
-      }
+      },
+      "reconciled_on": "2026-11-21"
     },
     {
       "number": 15,

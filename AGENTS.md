@@ -98,3 +98,9 @@ and requires reconciliation if upstream changes building identity/coordinates or
 the enriched details. Consolidate the overlay only after the corresponding iOS
 main behavior has been reconciled and checked. Do not restore external directions,
 the community tab, or the shuttle route line while merging later iOS changes.
+
+PR #14 was merged unchanged into iOS main f59bddc10b9c on 2026-11-20. Its
+baseline integration passed native/contract checks on 2026-11-21, recorded in
+sync/VERIFICATION.md; retain
+the PR #14 pin as provenance. PRs #15 and #16 and the account feature remain
+independent overlays. A main merge of one PR does not authorize dropping the others.

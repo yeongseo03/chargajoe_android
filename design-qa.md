@@ -1,3 +1,72 @@
+# Native directions/map checks — 2026-11-21
+
+Incoming iOS main f59bddc10b9c is the exact PR #14 product source previously pinned
+for the native directions feature. Reviewed the native card/planner hierarchy and
+actions against the pinned iOS reference, including offline building selection,
+endpoint swap and transport choices. This is functional/source comparison; actual
+App Store release pixel identity remains unconfirmed and is not claimed.
+
+Candidate 583bd80 passed both seven-group map flows at 402dp / 100% text and
+320dp / 130% text, plus all seven independent shuttle fixture groups. The final
+320dp planner capture shows all transport labels on one line and the selected
+traffic option. The previous clipped label is fixed with compact 14sp button text.
+SDK SurfaceView pixels confirm the selected building pin, and geometry assertions
+keep it between the header/card without control overlap. Compact controls move
+left when needed. Captures wait for a committed UI frame after Java view updates.
+
+Actual finger taps followed the visible Kakao continue link after its page/layout
+stabilized; both sizes reached the official mobile route inside the app. External
+app schemes stayed blocked; error/retry/close were exercised. Selected-marker,
+expanded-card, route-planner and mobile-route captures were visually reviewed.
+Native five-tab navigation, branding, personal account features and the stops-only
+shuttle map remain; this integration does not certify unrelated screens against
+an unidentified App Store release.
+
+Evidence: sync/screenshots/2026-11-21-main-directions/report.json and its native
+captures/protocols. CI run 44876032073 passed on API 35; system window animations
+were disabled, so animation timing is outside this check. Earlier API 36 captures
+show a System UI ANR blocking input and remain failed infrastructure evidence.
+Basemap tile/network timing, physical devices and actual GPS/navigation/weekday
+shuttle operation remain verification limits. See sync/VERIFICATION.md for details.
+
+---
+
+# Historical checkpoint — 2026-11-20 (resolved on 2026-11-21)
+
+The following failure state is retained as history; current checks are above.
+
+iOS main f59bddc10b9c merges the exact PR #14 source already used by the native
+planner. The pinned iOS planner reference is from the same product source, not
+an actual App Store release. No whole-App-Store UI match is claimed.
+
+Latest candidate 34fca4d observes actual card bounds, ignores unchanged layout
+notifications and reconciles actual SDK padding without viewport-reset feedback.
+It retains the camera animation, bounded touch selection, filter preservation,
+compact controls, five tabs and stops-only shuttle map. Local tests/builds and
+remote Android build passed. Native run 44699854099 completed with FAILURE:
+
+- 402dp: Six preliminary groups completed, including actual building touch,
+  facility search, both expanded-card viewport/control assertions, phone intent,
+  museum notice and planner controls. The actual visible web-continue step failed;
+  the capture remains on Kakao's landing page with an external-app blocked message.
+- 320dp / 130% font: The first SDK building touch failed. Later narrow-screen card,
+  planner and web flows were not verified by this candidate.
+- Shuttle: All seven independent captured-fixture groups passed. Real GPS and
+  weekday operation are not certified.
+
+The native map checks now return results instead of the earlier layout-loop
+hangs, but neither full map scenario passed. Some captures precede final SDK
+basemap/marker rendering; the student-hall capture alone does not establish a
+stable selected pin. Do not equate geometry checks with complete rendered parity.
+
+Selected protocols and reviewed partial/failure captures are in
+sync/screenshots/2026-11-20-main-directions; report.json marks each scope explicitly.
+See sync/VERIFICATION.md for the CI links, source comparison and concrete resume
+steps. Android main and applied.json remain unchanged while fixes are unverified.
+The existing unconfirmed App Store reference question has not been repeated.
+
+---
+
 # Requested Android fixes — 2026-11-09
 
 Scope: shuttle visibility/movement, login caption/footer alignment, the app logo,

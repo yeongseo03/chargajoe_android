@@ -1,5 +1,5 @@
 {
-  "ios_commit": "4ea2e739522bdb434859b2720e772e4e9980e4a8",
+  "ios_commit": "f59bddc10b9cc19d060b6114a539c03b63b6a4c7",
   "features": {
     "home": "app/src/main/java/org/chargajoe/chajajwo/HomeMap.java",
     "quests": "app/src/main/java/org/chargajoe/chajajwo/QuestScreen.java",
@@ -9,6 +9,8 @@
     "account": "app/src/main/java/org/chargajoe/chajajwo/MainActivity.java",
     "shuttle": "app/src/main/java/org/chargajoe/chajajwo/CircularTracker.java",
     "mapLayout": "app/src/main/java/org/chargajoe/chajajwo/MapMarkerLayout.java",
-    "auth": "app/src/main/java/org/chargajoe/chajajwo/SupabaseApi.java"
+    "auth": "app/src/main/java/org/chargajoe/chajajwo/SupabaseApi.java",
+    "directions": "app/src/main/java/org/chargajoe/chajajwo/DirectionsActivity.java",
+    "routePlanner": "app/src/main/java/org/chargajoe/chajajwo/DirectionsPlannerActivity.java"
   }
 }

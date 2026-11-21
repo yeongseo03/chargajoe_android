@@ -1,0 +1,93 @@
+{
+  "date": "2026-11-20",
+  "status": "historical_native_qa_failed_not_applied",
+  "android_main_unchanged": "dc22cf39ecec784585a36230391dc2e3fa0608a1",
+  "ios_applied_unchanged": "4ea2e739522bdb434859b2720e772e4e9980e4a8",
+  "ios_incoming": "f59bddc10b9cc19d060b6114a539c03b63b6a4c7",
+  "incoming_review": "PR #14 merged unchanged; full tree equals pinned PR head 9351fb50a4ba77fd2fa27eb8e5ce4d7be3371368",
+  "imported_references_pending": 53,
+  "unit_tests": {
+    "tests": 49,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Warning": 33
+  },
+  "gradle_passed": [
+    "testDebugUnitTest",
+    "assembleDebug",
+    "assembleDebugAndroidTest",
+    "lintDebug",
+    "bundleRelease"
+  ],
+  "parity_check": "Failed as intended at applied/imported SHA guard. Native integration is not complete; the guard has not been bypassed.",
+  "candidate_branch": "codex/ios-main-2026-11-20-layout",
+  "native_checkpoints": [
+    {
+      "commit": "eb5b600487f92b0725bb8788b385e3ade25c81bf",
+      "run": 44694287306,
+      "maps": "Initial real SDK tap/filter and first expanded card passed; later facility-search card transition failed. Entire map scenario did not pass.",
+      "shuttle": "Seven test-only fixture regression groups passed."
+    },
+    {
+      "commit": "d06b726c0fa5ca0a234d3f5969cf4acdcd883041",
+      "run": 44695851875,
+      "maps_402dp_font100": "Failed: SDK tap should open building details. Map ready/resumed/clickable, target at (402,768), selected empty.",
+      "maps_320dp_font130": "No result; hung for over eight minutes, run explicitly cancelled. Empty output is not success.",
+      "shuttle": "Not executed in this cancelled run.",
+      "crash_buffer_empty": true
+    },
+    {
+      "commit": "15ece5f473cb23bb9d4ba7d93d7979464993cb83",
+      "run": 44697719241,
+      "maps_402dp_font100": "Initial building tap captured; invocation timed out after 180s without a final instrumentation result.",
+      "maps_320dp_font130": "Initial building tap captured; invocation timed out after 180s without a final instrumentation result.",
+      "shuttle": "Seven test-only captured-fixture regression groups passed.",
+      "system_crash_buffer": "google.android.as SIGABRT; no app crash trace found. UI timeouts remain failures."
+    },
+    {
+      "commit": "4a60088218d2d06312e2d2e8fc4b99a9a707d530",
+      "run": 44698741165,
+      "status": "superseded_cancelled",
+      "reason": "Superseded by unchanged-layout notification guard; no passing native result is claimed."
+    }
+  ],
+  "latest_bounded_qa": {
+    "commit": "34fca4dc17d1808bdabc69cb34d43761be54219a",
+    "run": 44699854099,
+    "status": "failed",
+    "android_build_run": 44699854229,
+    "android_build_status": "success",
+    "maps_402dp_font100": {
+      "status": "failed",
+      "completed_groups_before_failure": 6,
+      "failure": "Visible continue-without-install click did not reach the official mobile web route within 15s. Capture remains on the Kakao landing page with an external-app blocked message.",
+      "scope": "Building tap/filter, both expanded-card geometry/control checks, facility search, dial intent, notice and planner/swap/transport assertions completed. This is not an overall map pass."
+    },
+    "maps_320dp_font130": {
+      "status": "failed",
+      "failure": "Initial real SDK tap did not select a building within 15s despite ready/resumed/clickable map and matching target projection."
+    },
+    "shuttle": {
+      "status": "passed",
+      "groups": 7,
+      "fixture_scope": "Captured schematic coordinates in the separate androidTest APK; no real GPS or weekday field verification."
+    },
+    "crash_buffer_empty": true
+  },
+  "limits": [
+    "No whole App Store UI identity claim; actual release/version reference remains unconfirmed.",
+    "No physical-device/GPS/weekday shuttle validation.",
+    "No production account/email/quest/bank writes, iOS changes or Play upload.",
+    "The unsigned bundle is a verification build at the existing version, not a new release artifact.",
+    "Some SDK captures precede complete basemap/marker drawing; geometric assertions alone do not certify a stable rendered marker or basemap."
+  ],
+  "next_checks": [
+    "Observe actual SDK touch/frame readiness at 320dp without synthesizing selection.",
+    "Record stable DOM link/WebView bounds and current navigation URL; rule out a real in-app continuation failure without weakening host or external-app restrictions.",
+    "Confirm stable final marker rendering, then rerun all required native and build checks before advancing applied.json or publishing main."
+  ],
+  "superseded_by": "../2026-11-21-main-directions/report.json"
+}

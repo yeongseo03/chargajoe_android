@@ -1,0 +1,10 @@
+INSTRUMENTATION_RESULT: error=java.lang.AssertionError: SDK tap should open building details
+	at org.chargajoe.chajajwo.MapFeatureScenarios.waitUntil(MapFeatureScenarios.java:201)
+	at org.chargajoe.chajajwo.MapFeatureScenarios.run(MapFeatureScenarios.java:67)
+	at org.chargajoe.chajajwo.MapFeatureScenarios.run(MapFeatureScenarios.java:45)
+	at org.chargajoe.chajajwo.ShuttleMapTestRunner.onStart(ShuttleMapTestRunner.java:32)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2597)
+
+INSTRUMENTATION_RESULT: map_state=active=true, focus=true, resumed=true, clickable=true, selected=, targetPoint=Point(320, 768), inverse=LatLng{latitude=37.46027000000001, longitude=126.95234}, density=2.0, mapScale=0.6666667
+INSTRUMENTATION_RESULT: status=failed
+INSTRUMENTATION_CODE: 0

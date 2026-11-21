@@ -1,0 +1,120 @@
+{
+  "date": "2026-11-21",
+  "status": "native_integration_verified",
+  "ios_previous": "4ea2e739522bdb434859b2720e772e4e9980e4a8",
+  "ios_applied": "f59bddc10b9cc19d060b6114a539c03b63b6a4c7",
+  "android_pre_sync_main": "dc22cf39ecec784585a36230391dc2e3fa0608a1",
+  "native_candidate": "583bd804f27e7e93af642ecca2b7d787145924d9",
+  "native_ci": 44876032073,
+  "build_ci": 44876032059,
+  "unit_tests": {
+    "tests": 49,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 33
+  },
+  "gradle_passed": [
+    "testDebugUnitTest",
+    "assembleDebug",
+    "assembleDebugAndroidTest",
+    "lintDebug",
+    "bundleRelease"
+  ],
+  "native_scenarios": {
+    "maps_402dp_font100": "passed (7 groups)",
+    "maps_320dp_font130": "passed (7 groups)",
+    "shuttle_fixture_regression": "passed (7 groups)"
+  },
+  "additional_native_checks": [
+    "Selected building marker pixels rendered in the SDK SurfaceView via PixelCopy",
+    "Selected marker remains between header and sheet without control overlap",
+    "All transport labels fit on one line with no ellipsis at both tested text scales",
+    "Transport selection and captures use a committed Android UI frame",
+    "Actual visible Kakao continue link clicked with stable DOM/native bounds and finger events; reached m.map.kakao.com/actions/publicRoute",
+    "External app schemes blocked and HTTP error/retry/close exercised"
+  ],
+  "native_environment": {
+    "api": 35,
+    "abi": "x86_64,arm64-v8a",
+    "default_pixels": [
+      804,
+      1748
+    ],
+    "narrow_pixels": [
+      640,
+      1748
+    ],
+    "density_dpi": 320,
+    "font_scales": [
+      1.0,
+      1.3
+    ],
+    "system_window_animations": "disabled for deterministic captures; animation timing is not certified"
+  },
+  "api36_attempt": {
+    "run": 44874323521,
+    "status": "failed_infrastructure",
+    "evidence": "Both captured failures show System UI is not responding and app window focus=false; no touch was injected. Not counted as functional success.",
+    "files": [
+      "api36-failed/system-ui-anr.png",
+      "api36-failed/maps-402.txt"
+    ]
+  },
+  "source_review": "Incoming main tree equals PR #14 head 9351fb50a4ba77fd2fa27eb8e5ce4d7be3371368; Swift/model/URL/validation/tests/project/CI changes reviewed. PR #15/#16 and account overlays retained.",
+  "ios_reference": "sync/screenshots/2026-11-15-map-features/ios-pr14-planner.png is from the same product source, not an App Store release reference.",
+  "comparison": "Reviewed native information hierarchy, endpoint/swap/transport actions, expanded card and pin/control placement. Whole App Store pixel identity is not certified.",
+  "crash_buffer_empty": true,
+  "boot_anr": "none",
+  "limits": [
+    "Runtime validation covers API 35, not successful API 36 or other API/physical-device coverage.",
+    "Basemap tile/network timing and subsequent real navigation/GPS/weekday shuttle operation remain field-test limits.",
+    "Shuttle regression uses captured fixtures only in androidTest, not production fallback.",
+    "Actual App Store release/version reference remains unconfirmed; no whole-app visual identity claim.",
+    "No production account/email/quest/bank writes, iOS repository modifications, release-key changes or Play upload.",
+    "Unsigned AAB at the existing version is a verification build, not a new distribution bundle."
+  ],
+  "evidence_sha256": {
+    "boot-lastanr.txt": "42cf4931006fd0ff42d3522af31f9346431b409aa22a793ecc16b5aedeed28a1",
+    "crash.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "emulator-abis.txt": "79861d534dd25845f4329d0546f2202124ad6e6af060fdcd362e176faf1f0b14",
+    "emulator-api.txt": "90d7ec0f0acef104d8b6252794295f661a0149634868d02a1ae0c358099638f5",
+    "maps-320-font130.txt": "ee5bb8e7b8ffc97c737bbd2737038bdb1c349bf7a2288b76a2cf4f0a0b85cfe2",
+    "maps-402.txt": "ee5bb8e7b8ffc97c737bbd2737038bdb1c349bf7a2288b76a2cf4f0a0b85cfe2",
+    "shuttle.txt": "e259aed9bf673eec676cf97e6bc3ad3886aa3aca8f338a9b50811383f48fb45d",
+    "api36-failed/maps-402.txt": "a73b521a1e7f5f87b29551a7d69200e3d02497802b6a614e36d2a97dfb26970d",
+    "api36-failed/system-ui-anr.png": "35400349473288fc53597c9a898818da2b45a8c996cb85de0cdf79236efa710c",
+    "maps-320/00-map-before-tap.png": "625d62f3c4d415d3d5fb76c1f8b2aff11baf2f9c203cc139f196a6956bfa0932",
+    "maps-320/01-sdk-building-tap.png": "22b280789bb33c449ebc395ccab5cefc3aa1a6d000e0481ed9acfe8b007e3070",
+    "maps-320/02-building-expanded.png": "8d63ecc4a8fbc6f8a17dd5bbe81e842142fe05ca9c40f1ffcdf076b342006e5b",
+    "maps-320/03-student-hall-normal.png": "0c2af3fd50af47ab9a4802cb0b71400ea91fb67fc1cdec371d49376b433019d2",
+    "maps-320/04-student-hall-expanded.png": "0112421bfbbeda1a97d001ef76db1572c2c1db68f057c2f468145a6cb933eddb",
+    "maps-320/05-museum-notice.png": "4b2bc28ef366620678709001f3d8c686957d2a196e25d70e8980a7dadba26a12",
+    "maps-320/06-building-route-planner.png": "81594e1c45517ec2d8a0c6fa0404530d687aeb0721b6a3b9031010dd1319cec8",
+    "maps-320/07-in-app-directions.png": "71096e4551da4157de2f458f772d9dad1851f94c8491b05f01d0d88ec9f4810d",
+    "maps-320/08-web-route-after-landing.png": "2939c7c8605a1375fd7b4ed229a7ab93a59decba98c03a89953857145f1802e5",
+    "maps-320/09-directions-error.png": "35d85ff1de582cb1bfb6ba552759c469f9e633585672b20d277b899627255b5d",
+    "maps-402/00-map-before-tap.png": "092d5f43508af111918f077dac13dbfa35b0e89838e0a4a5349058c49ce7e80d",
+    "maps-402/01-sdk-building-tap.png": "996cf24c9c982d02b6cf72058cf39132fdf360885b449118deeba4fbb3b856bd",
+    "maps-402/02-building-expanded.png": "7bca3c97ba1b9e3dcf7383f8732545675c71a32826377519db6851307edf38d7",
+    "maps-402/03-student-hall-normal.png": "2513affeee334e1c4071be6850d996081822108d285a5aecc7b9a38f10b815c2",
+    "maps-402/04-student-hall-expanded.png": "0b1fb7417037e3df1170801d27250d35163d06edd9419fd7c1c9376828dada67",
+    "maps-402/05-museum-notice.png": "7439d3b37903781cacda57d9bfaa035e0e89345fab47afed609ba18f97b27df7",
+    "maps-402/06-building-route-planner.png": "2b5f9c7da048162cd2c261476cf09f6cdc1a2b7fdbb78ec32baf7e40d3fbd6f8",
+    "maps-402/07-in-app-directions.png": "df3545a24e92c6e6b4f6d08cdb369132e19108e44956437dd53b710e9633c9c0",
+    "maps-402/08-web-route-after-landing.png": "3769bc96c35ce4500c795c5614f840009d6f4e7c6399d0a6790b920e6f11f82e",
+    "maps-402/09-directions-error.png": "b617ff61927f4e2bef576dcc231d644d7443d0db6c48eb0081f25dd8a1027878",
+    "shuttle/01-live-empty-source.png": "8db1d65b43978ab2b64d0ebc17cc2f7b682cd4d8acf07d8ccf8970bead16b3e4",
+    "shuttle/02-replay-six-vehicles-stops-only.png": "8a7f1d8c0bcddbe87252bd06eb586e5b3dc1823eafa0d29853a38461f98186fb",
+    "shuttle/03-replay-missing-outlier-and-error.png": "cf40a0b5b25dc14d6ed71fb30f554ecee2882e02214e26d3e37d2197fd0c0d9e",
+    "shuttle/04-home-stops-without-route-line.png": "c27b88921049939809072072d2e3556e008942310ba67ff305121e1e41c77d0d",
+    "shuttle/05-replay-confirmed-movement.png": "dcd02a820dacd385ffc35458daac741bc28867a14a0ef5af06cd2a0aefc576f0",
+    "shuttle/06-replay-expired-positions.png": "b5dec07f1f0cbf0946f6ecc37fd2e260eaa04c02bafef5e59a2fcfee5d97c455",
+    "shuttle/07-replay-recovered.png": "809da2aed62be469680451d5830777af8f71486589fe8c5e85512a6f4273bc26"
+  },
+  "parity_check": "passed: 53 reference hashes, 52 RPCs, shared public Supabase/resources, 19 account/quest RPCs and all three map PR pins",
+  "evidence_text_normalization": "Published text uses LF and removes trailing horizontal whitespace; original CI artifacts remain unchanged in .local/nov21-ci."
+}

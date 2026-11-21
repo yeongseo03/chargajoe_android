@@ -39,7 +39,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
     int filter;boolean lostOnly;String selectedId="";private String selectedKind="",status="실시간 위치 확인 중",query="";
     private JSONObject selected;private AppData.Place food;
     private Location location;private Double heading;private long lastSummaryAt;private TextView shuttleText;
-    private EditText search;private long lastMapItemTapAt;private int mapTopInset=-1,mapBottomInset=-1;
+    private EditText search;private long lastMapItemTapAt;private int mapTopInset=-1,mapBottomInset=-1,paddingRetries;
     private final TextView shuttleIndicator;
     private final Button locate;private final LinearLayout zoomControls;
     HomeMap(MainActivity a){
@@ -74,11 +74,18 @@ final class HomeMap implements LocationListener,SensorEventListener {
         zoomControls=a.column();zoomControls.setBackground(a.shape(UiActivity.WHITE,12));zoomControls.setElevation(a.dp(3));zoomControls.addView(a.iconButton(R.drawable.ic_plus,"지도 확대",UiActivity.TEAL,()->zoom(1)),new LinearLayout.LayoutParams(a.dp(44),a.dp(44)));a.divider(zoomControls,UiActivity.LINE);zoomControls.addView(a.iconButton(R.drawable.ic_minus,"지도 축소",UiActivity.TEAL,()->zoom(-1)),new LinearLayout.LayoutParams(a.dp(44),a.dp(44)));
         FrameLayout.LayoutParams zp=new FrameLayout.LayoutParams(a.dp(44),-2,Gravity.RIGHT|Gravity.BOTTOM);zp.setMargins(0,0,a.dp(16),a.dp(170));view.addView(zoomControls,zp);
         View.OnLayoutChangeListener layout=(v,left,upper,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->{
+            if(left==oldLeft&&upper==oldTop&&right==oldRight&&bottom==oldBottom)return;
             if(selectedKind.equals("building")){
                 FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)sheet.getLayoutParams();int height=buildingSheetHeight();
                 if(p.height!=height){p.height=height;sheet.setLayoutParams(p);}view.post(this::positionControls);
             }
         };view.addOnLayoutChangeListener(layout);top.addOnLayoutChangeListener(layout);
+        // A card can change height without changing either the root or header bounds.
+        // Reconcile after its real layout, not only the post made before that layout.
+        sheet.addOnLayoutChangeListener((v,left,upper,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->{
+            if(left==oldLeft&&upper==oldTop&&right==oldRight&&bottom==oldBottom)return;
+            view.post(()->{positionControls();focusSelectedBuilding();});
+        });
         renderFilters();renderSheet();
     }
     void renderFilters(){
@@ -113,10 +120,22 @@ final class HomeMap implements LocationListener,SensorEventListener {
                     JSONObject building=a.campus.catalog.nearest(position.latitude,position.longitude,45);
                     if(building!=null){lastMapItemTapAt=SystemClock.elapsedRealtime();selectBuilding(building,true);}
                 }));
-                map.setOnMapClickListener((m,position,point,poi)->clock.post(()->selectMapContent(position,point)));
+                // Resolve offline buildings for the entire viewport, including map
+                // surfaces that do not produce a terrain/POI-specific click.
+                map.setOnViewportClickListener((m,position,point)->clock.post(()->selectMapContent(position)));
                 // Padding changes are asynchronous in the SDK. Focus against the applied
                 // viewport, rather than the old viewport from before a card/keyboard resize.
-                map.setOnPaddingChangeListener(m->a.runOnUiThread(HomeMap.this::focusSelectedBuilding));
+                map.setOnPaddingChangeListener(m->view.post(()->{
+                    if(map!=m||!active)return;
+                    // An older acknowledgement can arrive after a newer card resize.
+                    // Reconcile with current geometry before considering focus settled.
+                    positionControls();focusSelectedBuilding();
+                }));
+                // A cold start or display resize can deliver the native viewport after
+                // the first padding request. Retry against that confirmed viewport.
+                map.setOnViewportChangeListener((m,bounds)->view.post(()->{
+                    if(map!=m)return;positionControls();focusSelectedBuilding();
+                }));
                 map.setOnCameraMoveStartListener((m,g)->moving=true);
                 map.setOnCameraMoveEndListener((m,p,g)->a.runOnUiThread(()->{moving=false;refreshMarkers();}));
                 a.runOnUiThread(()->{if(attempt!=mapGeneration||a.isDestroyed())return;mapView.setContentDescription("서울대 캠퍼스 지도");clearFallback();zoomControls.setVisibility(View.VISIBLE);locate.setVisibility(View.VISIBLE);refreshMarkers();updateUser();positionControls();if(filter==4)view.post(HomeMap.this::showShuttleRoute);});
@@ -242,9 +261,21 @@ final class HomeMap implements LocationListener,SensorEventListener {
         search.setText("");search.clearFocus();((android.view.inputmethod.InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
         renderSheet();refreshMarkers();restartShuttle();view.post(this::focusSelectedBuilding);
     }
-    private void focusSelectedBuilding(){if(map!=null&&selectedKind.equals("building")&&selected!=null&&map.getPadding().getTop()==mapTopInset&&map.getPadding().getBottom()==mapBottomInset)map.moveCamera(CameraUpdateFactory.newCenterPosition(LatLng.from(selected.optDouble("latitude"),selected.optDouble("longitude")),Math.max(17,map.getZoomLevel())),CameraAnimation.from(300));}
-    private void selectMapContent(LatLng coordinate,PointF point){
+    private void focusSelectedBuilding(){if(active&&map!=null&&selectedKind.equals("building")&&selected!=null&&map.getPadding().getTop()==mapTopInset&&map.getPadding().getBottom()==mapBottomInset)map.moveCamera(CameraUpdateFactory.newCenterPosition(LatLng.from(selected.optDouble("latitude"),selected.optDouble("longitude")),Math.max(17,map.getZoomLevel())),CameraAnimation.from(300));}
+    private final Runnable settlePadding=new Runnable(){public void run(){
+        if(!active||map==null||mapTopInset<0||mapBottomInset<0)return;
+        Padding applied=map.getPadding();
+        if(applied.getTop()==mapTopInset&&applied.getBottom()==mapBottomInset){focusSelectedBuilding();return;}
+        // The SDK can ignore a request during a native viewport/lifecycle change.
+        // Retry only the latest geometry, with a finite budget and no camera motion
+        // until the SDK confirms it. stop() cancels this alongside other map work.
+        if(paddingRetries++>=12)return;
+        map.setPadding(0,mapTopInset,0,mapBottomInset);clock.postDelayed(this,250);
+    }};
+    private void selectMapContent(LatLng coordinate){
         if(!active||map==null||SystemClock.elapsedRealtime()-lastMapItemTapAt<250)return;
+        if(coordinate==null)return;Point point=map.toScreenPoint(coordinate);if(point==null)return;
+        // Project the touch and catalog through the same SDK camera/pixel space.
         float density=a.getResources().getDisplayMetrics().density;List<BuildingHitTest.Target> targets=new ArrayList<>();
         for(int i=0;i<a.campus.buildings.length();i++){
             JSONObject b=a.campus.buildings.optJSONObject(i);Point p=map.toScreenPoint(LatLng.from(b.optDouble("latitude"),b.optDouble("longitude")));
@@ -309,11 +340,18 @@ final class HomeMap implements LocationListener,SensorEventListener {
         int clearHeight=view.getHeight()-top.getBottom()-(sheet.getVisibility()==View.VISIBLE?sheet.getHeight():0);boolean compact=clearHeight<a.dp(210);
         zoomControls.setOrientation(compact?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         zoomControls.getChildAt(1).setLayoutParams(new LinearLayout.LayoutParams(compact?a.dp(1):-1,compact?-1:a.dp(1)));
-        FrameLayout.LayoutParams zp=(FrameLayout.LayoutParams)zoomControls.getLayoutParams();zp.width=a.dp(compact?89:44);zp.height=a.dp(compact?44:89);zp.rightMargin=a.dp(compact?78:16);zp.bottomMargin=lp.bottomMargin+(compact?a.dp(4):a.dp(62));zoomControls.setLayoutParams(zp);
+        FrameLayout.LayoutParams zp=(FrameLayout.LayoutParams)zoomControls.getLayoutParams();zp.width=a.dp(compact?89:44);zp.height=a.dp(compact?44:89);zp.gravity=Gravity.RIGHT|Gravity.BOTTOM;zp.leftMargin=0;zp.rightMargin=a.dp(compact?78:16);zp.bottomMargin=lp.bottomMargin+(compact?a.dp(4):a.dp(62));
+        // Keep the horizontally centered selection clear of the compact controls.
+        if(compact&&view.getWidth()/2+a.dp(22)>view.getWidth()-zp.rightMargin-zp.width){zp.gravity=Gravity.LEFT|Gravity.BOTTOM;zp.leftMargin=a.dp(16);zp.rightMargin=0;}
+        zoomControls.setLayoutParams(zp);
         if(map!=null){
             boolean building=selectedKind.equals("building"),inset=filter==4||building;int bottom=inset&&sheet.getVisibility()==View.VISIBLE?sheet.getHeight():0,topInset=inset?top.getBottom()+(building?a.dp(12):0):0;
             boolean changed=topInset!=mapTopInset||bottom!=mapBottomInset;
-            if(changed){map.setPadding(0,topInset,0,bottom);mapTopInset=topInset;mapBottomInset=bottom;}
+            boolean applied=map.getPadding().getTop()==topInset&&map.getPadding().getBottom()==bottom;
+            if(changed)paddingRetries=0;
+            mapTopInset=topInset;mapBottomInset=bottom;
+            clock.removeCallbacks(settlePadding);
+            if(changed||!applied){map.setPadding(0,topInset,0,bottom);if(active)clock.postDelayed(settlePadding,250);}
             map.getLogo().setPosition(MapGravity.LEFT|MapGravity.BOTTOM,a.dp(10),inset?a.dp(16):lp.bottomMargin);layoutMarkers();
         }
     }
@@ -328,7 +366,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
         search.addTextChangedListener(QuestScreen.watch(render));render.run();d.show();
     }
     List<JSONObject> allBuildings(){return a.campus.catalog.all();}
-    void start(){if(active)return;active=true;ensureMap();mapView.resume();startLocation();restartShuttle();clock.post(frame);view.post(this::positionControls);view.post(this::focusSelectedBuilding);}
+    void start(){if(active)return;active=true;paddingRetries=0;ensureMap();mapView.resume();startLocation();restartShuttle();clock.post(frame);view.post(this::positionControls);view.post(this::focusSelectedBuilding);}
     void stop(){
         active=false;generation++;cancelShuttleRequest();pendingFocus=false;clock.removeCallbacksAndMessages(null);locations.removeUpdates(this);sensors.unregisterListener(this);location=null;heading=null;
         if(user!=null){user.remove();user=null;}if(vehicleLayer!=null)vehicleLayer.setVisible(false);if(loadedMap)mapView.pause();

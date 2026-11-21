@@ -1,0 +1,71 @@
+INSTRUMENTATION_RESULT: checks=[]
+INSTRUMENTATION_RESULT: continue_link=none
+INSTRUMENTATION_RESULT: error=java.lang.AssertionError: Native map input readiness
+	at org.chargajoe.chajajwo.MapFeatureScenarios.waitUntil(MapFeatureScenarios.java:261)
+	at org.chargajoe.chajajwo.MapFeatureScenarios.run(MapFeatureScenarios.java:64)
+	at org.chargajoe.chajajwo.MapFeatureScenarios.run(MapFeatureScenarios.java:46)
+	at org.chargajoe.chajajwo.ShuttleMapTestRunner.onStart(ShuttleMapTestRunner.java:32)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2597)
+
+INSTRUMENTATION_RESULT: map_state=active=true, focus=false, resumed=true, clickable=true, selected=, targetPoint=Point(402, 768), inverse=LatLng{latitude=37.46027000000001, longitude=126.95234}, density=2.0, mapScale=0.6666667, engine=DeviceInfo
+DeviceName : sdk_gphone64_x86_64
+DeviceVersion :
+OSType : 2
+OSVersion : 36
+SDKVersion : 2.15.2
+DocumentPath : /data/user/0/org.chargajoe.chajajwo
+ViewSize : 804, 1536
+density : 1.33333, ppi : 160
+AppName : org.chargajoe.chajajwo
+========================
+RenderView Infos
+appName : openmap, viewInfoName : map, size : 804, 1536, State : created
+Graphics Operations
+---RenderPass(0)---
+vector
+raster-normal
+clear_stencil
+vector_overlay
+label_bg
+route
+route
+vector_route
+polygon_offset
+vector-mesh
+polygon_offset
+vector-mesh_outline
+label
+sprite
+clear_stencil
+dim_screen
+dim_screen
+-------------------
+Collector : Renderables
+2289@935@bg_detail : 0
+2290@935@bg : 0
+2292@935@bg : 0
+2293@935@bg : 0
+2294@935@bg : 0
+2295@935@bg : 0
+2296@935@bg : 0
+2297@935@bg : 0
+2498@935@bg_detail : 0
+2628@935@bg : 0
+2827@935@bg : 0
+detail : 1
+hill_shading : 0
+label_manager : 0
+label_manager_bg : 1
+landcover : 1
+system_gui_layer : 1
+user_info_window : 0
+user_spirte : 0
+----------------------------
+position : 14132269, 4503458, 773, level : 18
+- - - - - - - - - - - - - - -
+========================
+Engine state : running
+
+INSTRUMENTATION_RESULT: status=failed
+INSTRUMENTATION_RESULT: touch=none
+INSTRUMENTATION_CODE: 0

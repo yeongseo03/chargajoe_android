@@ -1,3 +1,173 @@
+# iOS main PR #14 integration — 2026-11-21 (verified scope)
+
+iOS main f59bddc10b9cc19d060b6114a539c03b63b6a4c7 was reconciled into the
+native implementation. Its entire tree equals PR #14 head 9351fb50a4ba; the
+Swift/model/URL/validation/test/project/CI diff and existing Java port were
+reviewed. The 53 imported references and public contract source SHA now match
+applied.json. Shared Supabase settings, enriched catalog and other bundled data
+are unchanged. PR #14's pin remains provenance; PRs #15/#16, the account overlay,
+personal activity hub, separate Android Kakao key, five tabs, original app icon
+and stops/vehicles without a shuttle route line remain preserved.
+
+Native map layout now uses actual card bounds and confirmed SDK padding. Root,
+header and card observers ignore unchanged bounds, avoiding repeated layout/posts.
+The latest geometry is reconciled with bounded cancellable padding retries; the
+300ms native camera animation remains. Whole-viewport building selection projects
+coordinates consistently while retaining the 32dp AND 45m limit, precise POI/
+label priority and the current filter. Compact controls avoid the selected pin.
+Planner transport labels use 14sp with compact symmetric padding so all choices
+fit on one line at 320dp with 130% text; the 48dp controls and route semantics stay.
+
+Passed locally on the tested production code: all 49 unit tests (zero failures,
+errors or skips); assembleDebug; assembleDebugAndroidTest; lintDebug (zero errors,
+33 warnings); bundleRelease and lintVitalRelease. check_parity.py passed after
+native verification and the applied marker advance: 53 source hashes, 52 RPCs,
+shared Supabase/resources, 19 pinned account/quest RPCs and all map PR references.
+The unsigned AAB at the existing version is a build check, not a newly signed
+release bundle. No release version/key change or Play upload was performed.
+
+The final native candidate was 583bd804f27e7e93af642ecca2b7d787145924d9:
+- Android build passed: https://github.com/yeongseo03/chargajoe_android/actions/runs/44876032059
+- Native map/shuttle QA passed: https://github.com/yeongseo03/chargajoe_android/actions/runs/44876032073
+
+Both 402dp / 100% text and 320dp / 130% text passed all seven map groups: actual
+SDK building touch/filter preservation, expanded-card geometry and control
+non-overlap, facility search/details, intercepted ACTION_DIAL, museum notice,
+planner endpoints/swap/transport, and actual visible Kakao web continuation plus
+external-scheme blocking/error/retry/close. Both reached the official mobile
+publicRoute page with the requested endpoints. PixelCopy also confirmed the
+selected pin in the SDK SurfaceView; text-layout assertions confirmed all three
+transport labels fit without wrapping/ellipsis and the selected option is current.
+Captures wait for a committed Android window frame, preventing stale visual states.
+Seven separate shuttle fixture groups passed, including stable identity, transient
+error retention, genuine fixture coordinate movement, 20-second expiry/recovery
+and absence of a route line. Fixtures remain in the separate androidTest APK.
+
+Native runtime coverage is Google APIs API 35 x86_64 with the ARM native bridge,
+804x1748 and 640x1748 pixels at density 320. CI warms/unlocks the disposable device
+and disables system window animations; timing/transition identity is not certified.
+The successful run's crash buffer is empty and boot diagnostics report no ANR.
+The earlier API 36 run 44874323521 failed before any touch: both captures show a
+System UI ANR and app focus=false. It is preserved as failed infrastructure,
+not counted as app success. API 36 remains selectable in workflow_dispatch, but
+successful API 36 runtime coverage is not claimed by this integration.
+
+Reviewed native captures/protocols and report.json are under
+sync/screenshots/2026-11-21-main-directions; the API 36 failed evidence is separate
+inside that folder. Raw diagnostics stay ignored under .local/nov21-ci. The
+2026-11-20 failed checkpoint/evidence is retained below as resolved history.
+
+The iOS planner reference is from the exact merged product source, not a confirmed
+App Store release. It supports comparison of information hierarchy and actions,
+not whole-app pixel identity. The existing App Store baseline question remains
+unanswered and was not repeated. Basemap tile/network completion, subsequent real
+navigation/GPS, physical devices, other OS versions and weekday shuttle operation
+remain field-test limits. No production account/email/quest/bank writes, SQL/data
+changes, iOS repository modifications or credential publication were performed.
+
+---
+
+# Historical checkpoint — 2026-11-20 (resolved on 2026-11-21)
+
+This section records the failed checkpoint before the verified integration above.
+Its resume steps and unchanged-marker statements describe that earlier state.
+
+Incoming iOS main is f59bddc10b9cc19d060b6114a539c03b63b6a4c7, merging PR #14.
+Its full tree equals the pinned PR head 9351fb50a4ba; all nine PR #14 reference
+hashes match exactly. Reviewed the actual Swift view/URL/validation/model/call-site,
+preview, test, Xcode project and CI diff. Existing native directions/planner entry
+points already implement these features. PRs #15/#16, the real account overlay,
+personal activity hub, separate Android Kakao configuration and Android overrides
+are preserved. No new shared UI framework or iOS changes were introduced.
+
+tools/sync_ios.py imported 53 references and the contract source SHA into the
+working tree. Shared Supabase configuration/data and the enriched building catalog
+are unchanged. These imports remain pending; applied.json stays at 4ea2e739522b.
+check_parity.py was executed and correctly rejected the applied/imported SHA
+mismatch. That guard was not bypassed and is not reported as a pass.
+
+Local Gradle checks passed on candidate 34fca4d: all 49 unit tests (zero failures,
+errors or skips), assembleDebug, assembleDebugAndroidTest, lintDebug (zero errors,
+33 warnings), bundleRelease and lintVitalRelease. The unsigned AAB at the existing
+version is a verification artifact, not a newly signed distribution bundle.
+
+Native QA has not passed. Local API 36/WHPX cold starts suffered a System UI ANR
+and later boot stalls. Remote checkpoint eb5b600 passed the first real SDK building
+tap/filter and expanded-card steps but failed the later facility-search card
+transition. Its seven captured-fixture shuttle regression groups passed separately.
+Checkpoint d06b726 failed the initial 402dp building tap despite a ready/resumed/
+clickable map and correct target projection. Its 320dp invocation returned no
+result for over eight minutes; the run was explicitly cancelled, and shuttle did
+not run there. An empty crash buffer does not establish responsiveness.
+
+The native candidates expose and address actual stale layout geometry: a posted
+padding calculation can run before the new card is laid out. Card bounds are now
+observed directly, while native viewport notifications no longer invalidate
+already-correct padding and trigger repeated requests. Earlier eb5b600 diagnostics
+contained 285 setVirtualViewport requests. The original 300ms camera animation,
+bounded padding retry, exact-label/POI priority, 32dp AND 45m building selection,
+filter retention and stops/vehicles without a route line remain. Touch and catalog
+points are projected through the same SDK pixel space. Compact controls move away
+from the centered pin on narrow screens. Root/header/card layout observers now
+ignore unchanged bounds: Android View.layout can notify listeners for a required
+layout even without a bounds change; unconditional child setLayoutParams calls
+otherwise cause a repeated layout/post cycle. See the framework View.java
+layout implementation at android.googlesource.com/platform/frameworks/base.
+
+The instrumentation waits for SDK input, padding and camera completion, injects
+real-duration touches, and asserts viewport/control/marker non-overlap. Native CI
+now bounds each invocation to 180 seconds, resets the app between scenarios and
+clears earlier screenshots. Failure still fails the job; timeouts are not passes.
+
+Latest candidate: 34fca4dc17d1808bdabc69cb34d43761be54219a on
+codex/ios-main-2026-11-20-layout. Final candidate Android build passed:
+https://github.com/yeongseo03/chargajoe_android/actions/runs/44699854229
+Its native QA completed with FAILURE, not a pending or successful result:
+https://github.com/yeongseo03/chargajoe_android/actions/runs/44699854099
+
+At 402dp, the real tap/filter, expanded building and facility-search/card viewport,
+marker/control geometry, dial intent, museum notice and planner/swap/transport
+assertions completed (six preliminary groups). It then failed at the visible
+continue-without-install step: the mobile route was not reached within 15 seconds.
+The failure capture remains on Kakao's landing page with the blocked external-app
+message. Whether this is a moving DOM/tap target or actual navigation failure is
+unresolved; do not weaken the allowlist or synthesize a bridge URL to pass it.
+
+At 320dp / 130% font, the initial injected SDK tap did not select the building,
+despite a ready/resumed/clickable map and target projection (320,768). None of the
+later narrow-screen flows passed in this run. The seven independent shuttle
+regression groups passed using captured test-only fixtures. The latest app crash
+buffer is empty. The map checks now return results instead of hanging, but neither
+whole map scenario passed. Some captures precede complete basemap/marker drawing;
+the student-hall capture does not certify stable selected-marker rendering.
+
+Earlier bounded run 44697719241 timed out in both map scenarios after initial
+selection; shuttle passed. Its crash buffer held a google.android.as SIGABRT,
+not an app crash trace. Superseded run 44698741165 was cancelled by CI concurrency
+for the layout-guard revision and is not counted as success.
+
+Downloaded raw diagnostics remain ignored under .local/nov20-ci. Selected failed
+protocols, partial-flow captures and report.json are preserved under
+sync/screenshots/2026-11-20-main-directions. Native candidate commits are on the
+remote verification branch; imported references, contract metadata and these
+verification notes remain local pending work. No main push or applied SHA advance
+was performed. The last fetched Android main is dc22cf39ecec784585a36230391dc2e3fa0608a1.
+
+Resume by inspecting actual SDK frame/touch readiness at 320dp and stable DOM/link
+bounds in the directions browser. Record callbacks/current URL and confirm final
+marker rendering; do not bypass real touch, synthesize selection, or count a
+retry/coordinate assertion as complete rendered behavior. Preserve the pending
+imports and overlays, rerun the full required checks after fixing the concrete
+failures, and recheck both main heads before a non-force main push. Only then may
+applied.json advance to f59bddc10b9c and check_parity.py pass for that baseline.
+
+The actual App Store release/version remains unconfirmed. Pixel identity,
+physical-device operation, real GPS and weekday shuttle/navigation operation are
+not certified. No production account/email/quest/bank writes, signing-key changes,
+iOS repository changes or Google Play upload were performed.
+
+---
+
 # Signed Android release bundle 1.1.2 (5) — 2026-11-15
 
 The user explicitly requested versionCode 5 for the distribution AAB. versionName

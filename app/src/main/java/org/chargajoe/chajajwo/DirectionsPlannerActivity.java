@@ -42,7 +42,9 @@ public final class DirectionsPlannerActivity extends UiActivity {
         if(catalog.rows.length()==0)note(page,"건물 목록을 불러오지 못했어요. 앱을 다시 실행한 뒤 확인해주세요.");
         section(page,"이동 수단");LinearLayout modes=row();
         for(DirectionsURL.Transport option:DirectionsURL.Transport.values()){
-            Button b=button(option.title,mode==option?TEAL:WHITE,mode==option?WHITE:INK,()->{mode=option;render();});b.setSelected(mode==option);modes.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));
+            Button b=button(option.title,mode==option?TEAL:WHITE,mode==option?WHITE:INK,()->{mode=option;render();});
+            b.setTextSize(14);b.setSingleLine(true);b.setPadding(dp(6),0,dp(6),0);
+            b.setSelected(mode==option);modes.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));
         }page.addView(modes);
         LinearLayout footer=column();footer.setPadding(dp(16),dp(8),dp(16),dp(16));
         Button show=action(footer,"경로 보기",()->DirectionsActivity.open(this,route(),BuildingCatalog.title(origin)+" → "+BuildingCatalog.title(destination)));

@@ -1,0 +1,13 @@
+INSTRUMENTATION_RESULT: error=java.lang.AssertionError: Selected building did not settle into the visible map viewport (point=Point(402, 768), headerBottom=328, sheetTop=528, mapHeight=1536, viewport=Rect(0, 0 - 804, 1536), padding=352/1008, expectedPadding=352/1008)
+	at org.chargajoe.chajajwo.MapFeatureScenarios.checkViewport(MapFeatureScenarios.java:144)
+	at org.chargajoe.chajajwo.MapFeatureScenarios.run(MapFeatureScenarios.java:66)
+	at org.chargajoe.chajajwo.MapFeatureScenarios.run(MapFeatureScenarios.java:43)
+	at org.chargajoe.chajajwo.ShuttleMapTestRunner.onStart(ShuttleMapTestRunner.java:32)
+	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2597)
+Caused by: java.lang.AssertionError: Selected building did not settle into the visible map viewport
+	at org.chargajoe.chajajwo.MapFeatureScenarios.waitUntil(MapFeatureScenarios.java:170)
+	at org.chargajoe.chajajwo.MapFeatureScenarios.checkViewport(MapFeatureScenarios.java:131)
+	... 4 more
+
+INSTRUMENTATION_RESULT: status=failed
+INSTRUMENTATION_CODE: 0

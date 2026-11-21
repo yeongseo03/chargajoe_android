@@ -24,10 +24,11 @@ revision implemented in native Android. The two must agree before publication.
    Compare actual native iOS screenshots with rendered Android screens for UI
    changes. Match the same state and normalize device density/safe areas. RPC
    name coverage and copied Swift files alone do not certify visual parity.
-5. Update sync/applied.json to the imported revision after implementing the port.
-   Run python tools/check_parity.py and Gradle testDebugUnitTest assembleDebug
-   lintDebug bundleRelease. Revert the applied marker if checks fail. Smoke-test
-   changed screens and record limits in sync/VERIFICATION.md.
+5. Finish the native implementation and run Gradle testDebugUnitTest assembleDebug
+   assembleDebugAndroidTest lintDebug bundleRelease plus the relevant native flows.
+   After these checks pass, advance sync/applied.json and run python tools/check_parity.py
+   against the imported references. Preserve the previous marker if verification
+   fails. Record checked scope and limits in sync/VERIFICATION.md.
 6. Recheck both remote main heads before committing. Integrate concurrent Android
    changes and rebuild as necessary. Push the verified Android update to main
    without force. Do not modify the iOS source or deploy to Google Play.
@@ -71,10 +72,13 @@ the native implementation, then consolidate the marker after the full checks.
 ## User-requested map PR overlay (2026-11-15)
 
 PRs #14 (9351fb50a4ba), #15 (47346a61d85f) and #16 (72cdd708dad1) were
-explicitly requested even though they are separate unmerged iOS PRs. Their
-native Android port is pinned in map-features.json and upstream-features/maps.
-The main baseline and account overlay remain separate; do not claim an iOS main
-advance from importing these PR references.
+explicitly requested before they merged into iOS main. Their native Android port
+is pinned in map-features.json and upstream-features/maps. iOS main f59bddc10b9c
+now includes PR #14 unchanged. Its native directions implementation passed
+baseline-integration checks on 2026-11-21, recorded in VERIFICATION.md; the PR #14
+references remain historical evidence.
+PRs #15 and #16 remain explicit overlays, and the account overlay stays separate.
+Importing PR references alone never advances the implemented main baseline.
 
 The combined behavior uses PR #15's bounded selection, filter preservation and
 visible map viewport, PR #16's offline catalog/details, and PR #14's common
@@ -93,3 +97,10 @@ Run the normal Gradle checks plus assembleDebugAndroidTest. The existing native
 runner accepts `-e scenario maps` for the building/directions scenarios; without
 that argument it runs the shuttle regression. Native rendering and field-test
 limits are recorded in VERIFICATION.md, not inferred from source hashes.
+
+Native map CI defaults to a Google APIs API 35 emulator with the registered
+development certificate; workflow_dispatch can select API 36. Fresh API 36 boots
+have shown System UI ANRs, which are recorded as failed infrastructure checks.
+Do not count those runs as app verification. Current QA includes actual SDK marker
+pixels, stable physical touch targets, committed UI captures and transport-label
+fit at 320dp with 130% text, while preserving network/device limits in VERIFICATION.md.
