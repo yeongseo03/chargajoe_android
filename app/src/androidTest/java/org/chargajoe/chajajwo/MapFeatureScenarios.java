@@ -41,7 +41,7 @@ final class MapFeatureScenarios {
     private final Instrumentation instrumentation;
     private MapFeatureScenarios(Instrumentation instrumentation){this.instrumentation=instrumentation;}
     private MainActivity activity;private HomeMap home;private File output;
-    private DirectionsActivity directions;private String touchInfo="none",linkInfo="none";
+    private DirectionsActivity directions;private DirectionsPlannerActivity planner;private String touchInfo="none",linkInfo="none";
     private final ArrayList<String> passed=new ArrayList<>();
     static void run(Instrumentation instrumentation){new MapFeatureScenarios(instrumentation).run();}
     private void run(){
@@ -90,7 +90,7 @@ final class MapFeatureScenarios {
             main(()->home.selectBuilding(number("70"),false));SystemClock.sleep(400);require(value(()->find(home.sheet,"재개관 일정 안내")!=null),"Museum notice missing");capture("05-museum-notice");passed.add("Museum official notice and attribution render from the same catalog");
 
             ActivityMonitor plannerMonitor=instrumentation.addMonitor(DirectionsPlannerActivity.class.getName(),null,false);
-            main(()->find(home.sheet,"건물 간 길찾기").performClick());DirectionsPlannerActivity planner=(DirectionsPlannerActivity)plannerMonitor.waitForActivityWithTimeout(10000);instrumentation.removeMonitor(plannerMonitor);
+            main(()->find(home.sheet,"건물 간 길찾기").performClick());planner=(DirectionsPlannerActivity)plannerMonitor.waitForActivityWithTimeout(10000);instrumentation.removeMonitor(plannerMonitor);
             require(planner!=null,"Planner did not open");require(value(()->planner.destination.optString("number")).equals("70"),"Destination was not preselected");
             main(()->find(planner.getWindow().getDecorView(),"출발 건물 · 건물을 선택해주세요").performClick());
             DialogAccess.pick(this,planner,"63동","63동 · 학생회관");
@@ -98,6 +98,14 @@ final class MapFeatureScenarios {
             main(()->find(planner.getWindow().getDecorView(),"출발·도착 바꾸기").performClick());
             require(value(()->planner.origin.optString("number")).equals("70"),"Swap did not reverse origin");
             main(()->find(planner.getWindow().getDecorView(),"대중교통").performClick());require(value(()->planner.route()).contains("/by/traffic/"),"Transport mode was not applied");capture("06-building-route-planner");
+            main(()->{
+                for(DirectionsURL.Transport option:DirectionsURL.Transport.values()){
+                    Button b=(Button)find(planner.getWindow().getDecorView(),option.title);
+                    require(b.getLayout()!=null&&b.getLayout().getLineCount()==1&&b.getLayout().getEllipsisCount(0)==0,"Transport label wraps or is truncated: "+option.title);
+                    require(b.getPaint().measureText(b.getText().toString())<=b.getWidth()-b.getCompoundPaddingLeft()-b.getCompoundPaddingRight()+1,"Transport label exceeds its button: "+option.title);
+                }
+                require(find(planner.getWindow().getDecorView(),"대중교통").isSelected(),"Visible transport selection is stale");
+            });
             passed.add("Prefilled destination, offline picker, swap and transport controls update the native planner");
 
             IntentFilter externalFilter=new IntentFilter(Intent.ACTION_VIEW);for(String scheme:new String[]{"https","http","intent","kakaomap","market"})externalFilter.addDataScheme(scheme);
@@ -254,7 +262,23 @@ final class MapFeatureScenarios {
         }
         throw new AssertionError("Selected building marker was not rendered in the native map surface");
     }
-    private void capture(String name) throws Exception {Bitmap bitmap=instrumentation.getUiAutomation().takeScreenshot();require(bitmap!=null,"Screenshot missing");try(FileOutputStream file=new FileOutputStream(new File(output,name+".png"))){bitmap.compress(Bitmap.CompressFormat.PNG,100,file);}finally{bitmap.recycle();}}
+    private void capture(String name) throws Exception {
+        if(!name.equals("failure")&&!name.endsWith("failed"))awaitAppFrame();
+        Bitmap bitmap=instrumentation.getUiAutomation().takeScreenshot();require(bitmap!=null,"Screenshot missing");
+        try(FileOutputStream file=new FileOutputStream(new File(output,name+".png"))){bitmap.compress(Bitmap.CompressFormat.PNG,100,file);}finally{bitmap.recycle();}
+    }
+    private void awaitAppFrame() throws Exception {
+        Activity front=directions!=null&&!directions.isFinishing()?directions:planner!=null&&!planner.isFinishing()?planner:activity;
+        waitUntil(front::hasWindowFocus,5000,"Capture requires the app's foreground window");
+        java.util.concurrent.CountDownLatch drawn=new java.util.concurrent.CountDownLatch(1);
+        main(()->{
+            View decor=front.getWindow().getDecorView();
+            if(android.os.Build.VERSION.SDK_INT>=29&&decor.isHardwareAccelerated())decor.getViewTreeObserver().registerFrameCommitCallback(drawn::countDown);
+            else decor.postOnAnimation(()->decor.postOnAnimation(drawn::countDown));
+            decor.invalidate();
+        });
+        require(drawn.await(5,java.util.concurrent.TimeUnit.SECONDS),"App frame was not committed before capture");
+    }
     private interface Value<T>{T get();}
     private void main(Runnable action){Throwable[] error=new Throwable[1];instrumentation.runOnMainSync(()->{try{action.run();}catch(Throwable failure){error[0]=failure;}});if(error[0]!=null)throw new RuntimeException(error[0]);}
     @SuppressWarnings("unchecked") private <T>T value(Value<T> get){Object[] result=new Object[1];main(()->result[0]=get.get());return (T)result[0];}
