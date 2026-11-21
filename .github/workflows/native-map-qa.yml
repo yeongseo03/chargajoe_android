@@ -4,6 +4,12 @@ on:
     branches: [main, 'codex/ios-main-*']
     paths: ['app/src/**', '.github/workflows/native-map-qa.yml']
   workflow_dispatch:
+    inputs:
+      api:
+        description: Emulator API (API 36 cold boots have shown System UI ANRs)
+        default: '35'
+        type: choice
+        options: ['35', '36']
 permissions:
   contents: read
 concurrency:
@@ -16,6 +22,7 @@ jobs:
     env:
       KAKAO_ANDROID_NATIVE_KEY: ${{ secrets.KAKAO_ANDROID_NATIVE_KEY }}
       ANDROID_AVD_HOME: ${{ github.workspace }}/.local/avd
+      NATIVE_QA_API: ${{ inputs.api || '35' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -43,20 +50,30 @@ jobs:
           ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest
       - name: Install emulator image
         timeout-minutes: 10
-        run: sdkmanager 'emulator' 'platform-tools' 'system-images;android-36;google_apis;x86_64'
+        run: sdkmanager 'emulator' 'platform-tools' "system-images;android-${NATIVE_QA_API};google_apis;x86_64"
       - name: Prepare disposable emulator
         id: emulator
         timeout-minutes: 7
         run: |
           mkdir -p "$ANDROID_AVD_HOME" runtime-qa
-          echo no | avdmanager create avd -n native-map-qa -k 'system-images;android-36;google_apis;x86_64' --force
+          echo no | avdmanager create avd -n native-map-qa -k "system-images;android-${NATIVE_QA_API};google_apis;x86_64" --force
           sed -i '/^disk.dataPartition.size=/d' "$ANDROID_AVD_HOME/native-map-qa.avd/config.ini"
           printf '\ndisk.dataPartition.size=2G\n' >> "$ANDROID_AVD_HOME/native-map-qa.avd/config.ini"
           sudo chmod 666 /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd native-map-qa -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 2048 -gpu swiftshader -feature -Vulkan -dns-server 8.8.8.8 -memory 4096 > runtime-qa/emulator.log 2>&1 &
           timeout 180 adb wait-for-device
           timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
-          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          timeout 60s adb shell cmd activity wait-for-broadcast-idle || true
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell input keyevent KEYCODE_HOME
+          sleep 20
+          adb shell getprop ro.build.version.sdk > runtime-qa/emulator-api.txt
+          adb shell getprop ro.product.cpu.abilist > runtime-qa/emulator-abis.txt
+          adb shell dumpsys activity lastanr > runtime-qa/boot-lastanr.txt
           adb shell wm size 804x1748
           adb shell wm density 320
           adb shell settings put system font_scale 1.0
@@ -70,6 +87,7 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           timeout 30s adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/map-features-qa runtime-qa/maps-402 || true
+          timeout 15s adb shell dumpsys activity lastanr > runtime-qa/maps-402-lastanr.txt || true
           adb shell am force-stop org.chargajoe.chajajwo
           test "$status" -eq 0
           grep -q 'status=passed' runtime-qa/maps-402.txt
@@ -83,6 +101,7 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           timeout 30s adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/map-features-qa runtime-qa/maps-320 || true
+          timeout 15s adb shell dumpsys activity lastanr > runtime-qa/maps-320-lastanr.txt || true
           adb shell am force-stop org.chargajoe.chajajwo
           test "$status" -eq 0
           grep -q 'status=passed' runtime-qa/maps-320-font130.txt
