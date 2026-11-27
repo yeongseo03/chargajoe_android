@@ -29,9 +29,14 @@ jobs:
           extra = "\n".join('            if ProcessInfo.processInfo.arguments.contains("-preview-tab-' + tab + '") { store.tab = .' + tab + ' }' for tab in ["home", "quests", "dining", "lostFound", "community", "me"])
           p.write_text(text.replace(anchor, anchor + "\n" + extra))
           PY
+      - name: Generate the source project using upstream's build specification
+        working-directory: ios-reference
+        run: |
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          xcodegen generate --spec ios/project.yml
       - name: Build unmodified product views
         working-directory: ios-reference
-        run: xcodebuild -project ios/Chajajwo.xcodeproj -scheme Chajajwo -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ReferenceBuild" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/reference-build.log" 2>&1 || { tail -80 "$RUNNER_TEMP/reference-build.log"; exit 1; }
+        run: xcodebuild -project ios/Chajajwo.xcodeproj -scheme Chajajwo -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ReferenceBuild" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/reference-build.log" 2>&1 || { grep -n "error:" "$RUNNER_TEMP/reference-build.log" || true; tail -100 "$RUNNER_TEMP/reference-build.log"; exit 1; }
       - name: Capture current public tabs and treasure screens
         run: |
           DEVICE_ID=$(xcrun simctl list devices available --json | python3 -c 'import sys,json; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
@@ -57,7 +62,10 @@ jobs:
           done
           cp sync/upstream-lock.json "$RUNNER_TEMP/ios-reference/source-revision.json"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: iOS-native-reference
-          path: ${{ runner.temp }}/ios-reference/*
+          path: |
+            ${{ runner.temp }}/ios-reference/*
+            ${{ runner.temp }}/reference-build.log
           retention-days: 30

@@ -1,0 +1,9 @@
+INSTRUMENTATION_RESULT: checks=[One confirmed moving vehicle, five stationary hidden, 14 stop labels; no SDK route line, Missing rows, jump and failed request retain the same fresh SDK labels, All/Shuttle and other filter round trips preserve vehicle identity, Short map lifecycle pause/resume retains fresh positions, Confirmed coordinate change moves SDK label while preserving identity, Stale positions expire and stop masquerading as live locations, Fresh observations recover after expiry]
+
+INSTRUMENTATION_RESULT: limits=Vehicle scenarios use captured test-only schematic fixtures; real GPS and weekday operation were not field-tested.
+
+INSTRUMENTATION_RESULT: screenshots=/storage/emulated/0/Android/data/org.chargajoe.chajajwo/files/shuttle-qa
+
+INSTRUMENTATION_RESULT: status=passed
+
+INSTRUMENTATION_CODE: -1

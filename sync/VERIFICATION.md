@@ -25,13 +25,14 @@ uses the existing version and is an unsigned verification artifact, not a newly
 signed Play delivery.
 
 Ran: API 36 Google APIs emulator with ARM64 native bridge, 402dp/100% text and
-320dp/130% text. Ten initial native groups passed in both configurations:
+320dp/130% text. Eleven native groups passed in both configurations:
 public two-tab entry and actual Kakao SDK readiness, short-brand search,
 building/category/pharmacy navigation and intercepted ACTION_DIAL, native amenity
 map groups, cafe/menu originals, professor/lab search and disclosure/back state,
 task persistence, timetable/free periods, treasure filters and opening/reload,
-and original dining controls. Expanded task-completion/reminder and secondary
-facility/schedule-map scenarios are being checked with the same candidate.
+and original dining controls. Task completion filters, reminder registration/edit cancellation, facility status,
+nearby spaces, indoor information, official guide and the native schedule map
+also passed. The final local crash buffer is empty; no ANR was reported.
 Native UI actions are dispatched through Android views; no web mockup is used.
 
 Ran: seven separate shuttle regression groups. Six captured records contain one
@@ -48,12 +49,16 @@ Source visual evidence: iOS Actions run 45942942011 / artifact 15174540756
 building, facility, cafe and campus-planner product files are unchanged between
 that head and the current source. Those native originals were compared with
 Android renders; matched media, header hierarchy, chips, menu/detail actions and
-local planner states were reviewed. Fresh current-head iOS home/dining/treasure
-captures and cloud Android checks will be recorded after the branch upload.
+local planner states were reviewed. Cloud Android build run 46056008698 passed for candidate 61c18bd. The native
+cloud device run and current-head iOS capture are pending. The initial iOS
+reference run 46056008577 failed at Swift compilation; the reference-only job
+now regenerates the project using upstream project.yml and preserves its full
+compiler log. No iOS repository changes are made.
 Evidence: `screenshots/2026-11-28-parity/` and `../design-qa.md`.
 
-Limits: the local SDK authenticates and renders native overlays, but basemap tiles
-remain unavailable in this emulator; basemap visual identity is not certified.
+Final local captures include authenticated native basemap tiles, overlays and
+the schedule-map preview. Cold-start captures initially lacked tiles; final
+network availability does not certify all device/offline tile conditions.
 ARCore world tracking, live camera alignment, actual GPS/proximity, notification
 delivery while powered off/dozing and real weekday shuttle movement require
 physical-device checks. Emulator AR captures exercise the genuine unsupported-

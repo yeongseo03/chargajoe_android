@@ -26,7 +26,7 @@ animation; this is completely separate from shuttle tracking. Bus positions neve
 acquire invented movement.
 
 Native tests cover view navigation and persistence; visual inspection is separate
-from resource/RPC checks. Local map tiles and physical AR/GPS remain outside this
+from resource/RPC checks. The final captures include native map tiles; physical AR/GPS remain outside this
 visual certification. Android text rendering, icons and OS permission UI differ
 from iOS. See sync/VERIFICATION.md for complete evidence and limits.
 

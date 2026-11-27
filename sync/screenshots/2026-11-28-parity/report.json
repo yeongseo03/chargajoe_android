@@ -1,0 +1,25 @@
+{
+  "ios_commit": "b7cb1f4602893fdeb042783a6aa705349dfa3e93",
+  "android_candidate": "61c18bd",
+  "unit_tests": 58,
+  "unit_failures": 0,
+  "lint_errors": 0,
+  "lint_warnings": 52,
+  "native_groups_per_viewport": 11,
+  "viewports": [
+    "402dp / font 1.0",
+    "320dp / font 1.3"
+  ],
+  "shuttle_groups": 7,
+  "crash_buffer_empty": true,
+  "device": "API 36 Google APIs x86_64 / ARM64 bridge / SwiftShader",
+  "media_originals": 39,
+  "source_hashes": 157,
+  "source_building_run": 45942942011,
+  "limits": [
+    "Physical ARCore world tracking, GPS and real shuttle field testing pending",
+    "No production account/email/quest/financial writes",
+    "Android system type, OS permission UI and icons differ from iOS"
+  ],
+  "native_basemap_tiles": "present in final captures"
+}
