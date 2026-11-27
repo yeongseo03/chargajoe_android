@@ -52,9 +52,12 @@ Android renders; matched media, header hierarchy, chips, menu/detail actions and
 local planner states were reviewed. Cloud Android builds 46056008698 (61c18bd) and 46056664680 (c87dec2) passed. The native
 cloud device run and current-head iOS capture are pending. iOS reference runs 46056008577 and 46056666028 fail at upstream
 LandmarkAR.swift:420 with an ambiguous-expression compiler error. Regenerating
-from upstream project.yml confirms this is not a stale project. The disposable
-reference job now adds explicit closure/anchor type annotations only, preserving
-view/assets/runtime logic, and retains its full compiler log. No iOS repository changes are made.
+from upstream project.yml confirms this is not a stale project. Explicit type annotations do not resolve that upstream compiler error. The
+disposable simulator-reference job excludes only that unreachable AR image-anchor
+delegate method on Simulator, keeping all SwiftUI views, original assets and the
+genuine unsupported-device/fallback path. No source repository is modified.
+The full failed compiler log remains in run 46057517331. No iOS repository changes are made. Android main contains 7054b1b; its final
+AR sound toggle uses the source-sized icon control and passed both text scales.
 Evidence: `screenshots/2026-11-28-parity/` and `../design-qa.md`.
 
 Final local captures include authenticated native basemap tiles, overlays and
