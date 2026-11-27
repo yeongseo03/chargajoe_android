@@ -49,15 +49,29 @@ Source visual evidence: iOS Actions run 45942942011 / artifact 15174540756
 building, facility, cafe and campus-planner product files are unchanged between
 that head and the current source. Those native originals were compared with
 Android renders; matched media, header hierarchy, chips, menu/detail actions and
-local planner states were reviewed. Cloud Android builds 46056008698 (61c18bd) and 46056664680 (c87dec2) passed. The native
-cloud device run and current-head iOS capture are pending. iOS reference runs 46056008577 and 46056666028 fail at upstream
-LandmarkAR.swift:420 with an ambiguous-expression compiler error. Regenerating
-from upstream project.yml confirms this is not a stale project. Explicit type annotations do not resolve that upstream compiler error. The
-disposable simulator-reference job excludes only that unreachable AR image-anchor
-delegate method on Simulator, keeping all SwiftUI views, original assets and the
-genuine unsupported-device/fallback path. No source repository is modified.
-The full failed compiler log remains in run 46057517331. No iOS repository changes are made. Android main contains 7054b1b; its final
-AR sound toggle uses the source-sized icon control and passed both text scales.
+local planner states were reviewed. Current-head iOS reference run 46057852862
+passed and captured Home, Dining, treasure dex and the AR fallback from the exact
+b7cb1f4 source. Original PNGs and source-revision hashes are committed under
+`screenshots/2026-11-28-parity/ios-current/`. Comparing these native renders led
+to final locked-art padding, fox aspect ratio, clue border/color, capsule action,
+source-sized sound icon and Home/Dining toolbar-icon refinements. The final production build, 58 tests,
+lint and both local native viewport suites passed again after these refinements.
+
+Cloud Android builds 46056008698, 46056664680, 46057619606 and 46057852336 passed.
+Native cloud runs 46057516598 and 46057619497 also passed: eleven groups at each
+viewport and seven shuttle regression groups on API 35. Their last production
+base is 7054b1b; the final treasure paint refinements were separately rerun locally
+on API 36. Compact cloud test transcripts and provenance are committed alongside
+the screenshots.
+
+Reference-build qualification: the unmodified upstream AR delegate fails at
+LandmarkAR.swift:420 with an ambiguous-expression compiler error even after
+regenerating its project.yml. The disposable Simulator job excludes only that
+unreachable image-anchor delegate method on Simulator, retaining all SwiftUI
+views, original assets and the genuine unsupported-device/fallback path. Its
+empty target-image group supplies no reference images. No iOS repository or
+pinned source snapshot is modified. The complete failed compiler log remains in
+run 46057517331 and the successful capture workflow records the precise guard.
 Evidence: `screenshots/2026-11-28-parity/` and `../design-qa.md`.
 
 Final local captures include authenticated native basemap tiles, overlays and

@@ -21,10 +21,28 @@
     "Android system type, OS permission UI and icons differ from iOS"
   ],
   "native_basemap_tiles": "present in final captures",
-  "android_candidate_base": "61c18bd",
+  "android_candidate_base": "6cbfd2e",
   "final_artifacts": {
-    "debug_apk_sha256": "1c1b243a669573ba50a3cad9d96807928ae2e2e87e96d83d8b3ef5d340d33a8e",
-    "unsigned_aab_sha256": "29f6fda262f3ec2de7edbf05650b24511ac97ba15982ee64d7792181eaffaf57"
+    "debug_apk_sha256": "93dc1057df03ee020f9ca00e39af2b4d763a66e82afa77d2ca8bb35c6eceb325",
+    "unsigned_aab_sha256": "5774fbe39fdbb05c54d0d828d65ece9b70976f54f7f652497bb907100ae0222d"
   },
-  "final_ar_sound_icon": "validated at both font sizes; toggle state restored"
+  "final_ar_sound_icon": "validated at both font sizes; toggle state restored",
+  "ios_reference_run": 46057852862,
+  "ios_reference_simulator_guard": "Only unreachable AR image-anchor delegate excluded on Simulator; original SwiftUI views/assets and real fallback retained",
+  "cloud_native": {
+    "run": 46057619497,
+    "commit": "7054b1be817cfa3cf513ff27ccb3b4bd8e955d8d",
+    "api": 35,
+    "groups_per_viewport": 11,
+    "shuttle_groups": 7,
+    "result": "success",
+    "crash_buffer_empty": true
+  },
+  "cloud_builds_passed": [
+    46056008698,
+    46056664680,
+    46057619606,
+    46057852336
+  ],
+  "final_visual_refinements": "Locked artwork inset, original fox aspect ratio, clue gold and cream border, capsule action border/icon, sound icon; final local native suites passed at both sizes; source-role Home treasure/directions and Dining cafe icons with compact header label sizing"
 }

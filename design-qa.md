@@ -19,6 +19,24 @@ source lab topics/disclosure and preserved back/search state; pending/completed
 local tasks with fixed add action; timetable/free periods; nine original locked
 silhouettes and clue/grade hierarchy; original AR badge/fox/chest and reveal.
 
+Current source b7cb1f4 was also rendered natively by iOS reference run
+46057852862. Its Home, Dining, dex and AR fallback originals are in
+`sync/screenshots/2026-11-28-parity/ios-current/`. The final comparison corrected
+locked-art inset, the fox's natural aspect ratio, clue gold/cream treatment,
+capsule action border and the 52dp sound icon. Home treasure/directions and Dining
+cafe controls now also use icons matching the source roles. Compact headers keep
+these labels on one line at 320dp/130% text. Both local viewport suites passed
+after these visual refinements. Safe areas remain visible in the originals:
+iOS reserves 62pt above its content and Android reserves 24dp on the test device.
+The iOS capture has a Simulator-only guard around the upstream uncompilable,
+unreachable image-anchor delegate; source views/assets/fallback stay unchanged.
+See sync/VERIFICATION.md for the exact scope of that reference-build adaptation.
+
+Cloud native run 46057619497 passed all eleven flow groups at both widths and
+seven independent shuttle regressions on API 35; local API 36 checks independently
+passed. Their transcripts/provenance accompany the captures. Physical camera
+tracking, GPS proximity and doze-time alarm delivery still require device checks.
+
 The map SDK's building-level amenity pin anchors its round icon at the building
 coordinate, shows its count and displays the name at zoom 17+, hiding below zoom
 14. Proximity foxes use a separate layer and the source's small fantasy wandering
