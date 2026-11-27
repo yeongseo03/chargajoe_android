@@ -1,3 +1,71 @@
+# Latest iOS public app port — 2026-11-28
+
+Source: `myunlee133-beep/charg_a_joe_app@b7cb1f4602893fdeb042783a6aa705349dfa3e93`.
+Android base: `63a753e150b3b0dcaeb31d3930cdd4fd58a77c33`. Both remote main heads
+were rechecked before publication. The explicit current request supersedes the
+historical account-first/five-tab presentation: launch now opens the public map
+and the bottom bar contains Home and Dining, as current iOS does. Existing
+account storage, server identity and authenticated APIs remain intact.
+
+Implemented native counterparts cover building/amenity/floor/lab/cafe navigation,
+official photos and menu images, local tasks and reminders, timetable conflict
+validation and weekly grid, Seoul-local free periods, nearby usable spaces,
+schedule map/routing, nine treasures, proximity foxes, collection and optional
+ARCore camera/world anchoring. Only the source's empty-reference-image discovery
+mode is currently active; no landmark photo recognition is claimed. The same
+39 media originals are pinned by source path and SHA-256, together with 157
+reference files and the unchanged shared public Supabase/RPC contracts.
+
+Ran: check_parity.py; 58 unit tests, zero failures/errors; assembleDebug;
+assembleDebugAndroidTest; lintDebug (zero errors, 52 warnings); bundleRelease
+and lintVitalRelease. ARM64 Kakao and both ARCore ELF libraries have 16384-byte
+LOAD alignment. The existing registered development certificate was reused
+(`LmzQvCVOO95bh3xBPCPA591gNIA=`). No new signing key was generated. The AAB
+uses the existing version and is an unsigned verification artifact, not a newly
+signed Play delivery.
+
+Ran: API 36 Google APIs emulator with ARM64 native bridge, 402dp/100% text and
+320dp/130% text. Ten initial native groups passed in both configurations:
+public two-tab entry and actual Kakao SDK readiness, short-brand search,
+building/category/pharmacy navigation and intercepted ACTION_DIAL, native amenity
+map groups, cafe/menu originals, professor/lab search and disclosure/back state,
+task persistence, timetable/free periods, treasure filters and opening/reload,
+and original dining controls. Expanded task-completion/reminder and secondary
+facility/schedule-map scenarios are being checked with the same candidate.
+Native UI actions are dispatched through Android views; no web mockup is used.
+
+Ran: seven separate shuttle regression groups. Six captured records contain one
+controlled confirmed-movement change; five unchanged vehicles remain hidden.
+The moving SDK label retains identity through missing/outlier/error responses,
+filter and lifecycle round trips, then moves only after confirmed coordinates,
+expires at the original observation's 20-second age and recovers after movement
+is confirmed again. Fourteen stop pins remain and the SDK route-line count is
+zero. The 180-second parking rule has an additional unit regression. Test-only
+replay data is kept in androidTest, never production fallback code.
+
+Source visual evidence: iOS Actions run 45942942011 / artifact 15174540756
+(`3550f80d65f39cc8c0ef3df3c1a537c2813331fb`). Git tree comparison confirms the
+building, facility, cafe and campus-planner product files are unchanged between
+that head and the current source. Those native originals were compared with
+Android renders; matched media, header hierarchy, chips, menu/detail actions and
+local planner states were reviewed. Fresh current-head iOS home/dining/treasure
+captures and cloud Android checks will be recorded after the branch upload.
+Evidence: `screenshots/2026-11-28-parity/` and `../design-qa.md`.
+
+Limits: the local SDK authenticates and renders native overlays, but basemap tiles
+remain unavailable in this emulator; basemap visual identity is not certified.
+ARCore world tracking, live camera alignment, actual GPS/proximity, notification
+delivery while powered off/dozing and real weekday shuttle movement require
+physical-device checks. Emulator AR captures exercise the genuine unsupported-
+device gradient/chest path. System fonts, permission screens and platform icons
+are Android equivalents, not copied Apple fonts or a pixel-identity guarantee.
+The previously requested Android fresh-position/error protection is deliberately
+retained even though current iOS clears its tracker on a transient request error.
+No production accounts, authentication emails, quest/financial writes, database
+migrations, iOS repository changes or Google Play publishing were performed.
+
+---
+
 # iOS main PR #14 integration — 2026-11-21 (verified scope)
 
 iOS main f59bddc10b9cc19d060b6114a539c03b63b6a4c7 was reconciled into the

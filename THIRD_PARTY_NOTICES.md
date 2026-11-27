@@ -46,3 +46,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+# ARCore
+
+The optional AR camera uses Google's ARCore SDK 1.48.0. Unsupported devices
+retain the original iOS gradient/chest fallback. The pinned iOS TreasureTargets
+resource group is empty; neither platform currently recognizes landmark photos.
+See [Google's ARCore documentation](https://developers.google.com/ar/develop/java/enable-arcore)
+and [SDK user privacy requirements](https://developers.google.com/ar/develop/privacy-requirements).

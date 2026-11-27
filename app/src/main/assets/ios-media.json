@@ -1,0 +1,197 @@
+{
+  "ARChest": {
+    "path": "media/ARChest.png",
+    "source": "ios/Chajajwo/Assets.xcassets/ARChest.imageset/ARChest@3x.png",
+    "sha256": "1625c3bdc3cc7224cb669cf9126edd26fe90b223b4debdb12550e943b8c4ae85"
+  },
+  "ARFox": {
+    "path": "media/ARFox.png",
+    "source": "ios/Chajajwo/Assets.xcassets/ARFox.imageset/ARFox@3x.png",
+    "sha256": "ba14b71e08d77af410089c8d2a9add165793d9672821b39d6b9ceb4d2b6b1870"
+  },
+  "ARTitleBadge": {
+    "path": "media/ARTitleBadge.png",
+    "source": "ios/Chajajwo/Assets.xcassets/ARTitleBadge.imageset/ARTitleBadge@2x.png",
+    "sha256": "98e6cd60f02602766200336db71fc95d7489062fe5e8fd39f3490f4714461612"
+  },
+  "BuildingPhoto-snu-1": {
+    "path": "media/BuildingPhoto-snu-1.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/BuildingPhoto-snu-1.imageset/photo.jpg",
+    "sha256": "a309686c941f30c0232e5ac3ee1bfcf2b38cdbcb4596ef35096acef3f87e7a2e"
+  },
+  "BuildingPhoto-snu-103": {
+    "path": "media/BuildingPhoto-snu-103.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/BuildingPhoto-snu-103.imageset/photo.jpg",
+    "sha256": "ccf9e1dd95f275b788ebd42c7a5030142ef694b211f9334cdf023c0489f10570"
+  },
+  "BuildingPhoto-snu-117": {
+    "path": "media/BuildingPhoto-snu-117.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/BuildingPhoto-snu-117.imageset/photo.jpg",
+    "sha256": "37a777247dd20ec26d65216fd60a78b42625546eff109e972509e4ca1801b07a"
+  },
+  "BuildingPhoto-snu-127": {
+    "path": "media/BuildingPhoto-snu-127.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/BuildingPhoto-snu-127.imageset/photo.jpg",
+    "sha256": "7c559b7c11b712269b2483e4d0e57db3ea7f12bdbe9a62a744a05871201923a8"
+  },
+  "BuildingPhoto-snu-129": {
+    "path": "media/BuildingPhoto-snu-129.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/BuildingPhoto-snu-129.imageset/photo.jpg",
+    "sha256": "e93943083b5943a1558d8f125fbb96d8695bb43bfe92ab4b79e09a620877c9e5"
+  },
+  "BuildingPhoto-snu-156": {
+    "path": "media/BuildingPhoto-snu-156.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/BuildingPhoto-snu-156.imageset/photo.jpg",
+    "sha256": "ec3ee2a7f110e2a56b80a8a26dd885a24f323b3240345d8e8499224763ee6106"
+  },
+  "BuildingPhoto-snu-187": {
+    "path": "media/BuildingPhoto-snu-187.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/BuildingPhoto-snu-187.imageset/photo.jpg",
+    "sha256": "df88be949a66e19ebe2c2521a7f928c13a66bcb57dc7eb2dac6e4cbc308a1557"
+  },
+  "BuildingPhoto-snu-188": {
+    "path": "media/BuildingPhoto-snu-188.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/BuildingPhoto-snu-188.imageset/photo.jpg",
+    "sha256": "51a39e47de79d76b8cc4ea2e74d1c93321a5bf040674449f54d0f0aff6742c7b"
+  },
+  "BuildingPhoto-snu-74": {
+    "path": "media/BuildingPhoto-snu-74.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/BuildingPhoto-snu-74.imageset/photo.jpg",
+    "sha256": "28bc13bda49930f7ff8e6b1e6e6d972c7b5289bdda06458e08c0f356609cb07e"
+  },
+  "BuildingPhoto-snu-78": {
+    "path": "media/BuildingPhoto-snu-78.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/BuildingPhoto-snu-78.imageset/photo.jpg",
+    "sha256": "41b7df2cfa194b146865026a52d09aee9bab13e0488ef0f922e944c2701c03a4"
+  },
+  "BuildingPhoto-snu-80": {
+    "path": "media/BuildingPhoto-snu-80.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/BuildingPhoto-snu-80.imageset/photo.jpg",
+    "sha256": "05d24456ca21a5df9aa78243886d59691e1b80019f6800888fbf9ab4323a4922"
+  },
+  "BuildingPhoto-snu-81": {
+    "path": "media/BuildingPhoto-snu-81.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/BuildingPhoto-snu-81.imageset/photo.jpg",
+    "sha256": "248075dcd18007a81ce243ad1818fa43cae38802aa2541522304cc5314d8081b"
+  },
+  "PlaceMenu-cafe109-desserts": {
+    "path": "media/PlaceMenu-cafe109-desserts.jpg",
+    "source": "ios/Chajajwo/Assets.xcassets/PlaceMenu-cafe109-desserts.imageset/cafe109-desserts.jpg",
+    "sha256": "5dc68df815594cca3650f4d25594acbdcf7b68c69ceedf007e5d1e871925ed7c"
+  },
+  "PlaceMenu-pascucci-americano": {
+    "path": "media/PlaceMenu-pascucci-americano.png",
+    "source": "ios/Chajajwo/Assets.xcassets/PlaceMenu-pascucci-americano.imageset/pascucci-americano.png",
+    "sha256": "6dfe55e1d50a5311987ea04d23cf7bdc9f4f626e6d846d5c3c92411887a0f809"
+  },
+  "PlaceMenu-pascucci-cappuccino": {
+    "path": "media/PlaceMenu-pascucci-cappuccino.png",
+    "source": "ios/Chajajwo/Assets.xcassets/PlaceMenu-pascucci-cappuccino.imageset/pascucci-cappuccino.png",
+    "sha256": "3f4557462e16eda75626fa2c1022da9aff26b72200045d7d7363f4f3e9bbfde6"
+  },
+  "PlaceMenu-pascucci-golden-latte": {
+    "path": "media/PlaceMenu-pascucci-golden-latte.png",
+    "source": "ios/Chajajwo/Assets.xcassets/PlaceMenu-pascucci-golden-latte.imageset/pascucci-golden-latte.png",
+    "sha256": "cadffbd927639eecd208b70b2f33a38e759bba133bc47d04e1e7e0ae28f54689"
+  },
+  "PlaceMenu-pascucci-latte": {
+    "path": "media/PlaceMenu-pascucci-latte.png",
+    "source": "ios/Chajajwo/Assets.xcassets/PlaceMenu-pascucci-latte.imageset/pascucci-latte.png",
+    "sha256": "e81946211e590ce9368ca251b89511e8e074356d469bad2845939454e8938ebf"
+  },
+  "PlaceMenu-pascucci-mocha": {
+    "path": "media/PlaceMenu-pascucci-mocha.png",
+    "source": "ios/Chajajwo/Assets.xcassets/PlaceMenu-pascucci-mocha.imageset/pascucci-mocha.png",
+    "sha256": "837e4a82905a655e4d519a1dcdaf933c19d7d83d65dcba54c92f04e8f9ae5db1"
+  },
+  "Treasure-bear-locked": {
+    "path": "media/Treasure-bear-locked.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-bear-locked.imageset/Treasure-bear-locked@3x.png",
+    "sha256": "9a869e08c24c23f04bd696f15834a0109724f55d478ef4cc71c45bbcd1628735"
+  },
+  "Treasure-bear": {
+    "path": "media/Treasure-bear.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-bear.imageset/Treasure-bear@3x.png",
+    "sha256": "e9658499c24734763121e335745bd24bb2f99879b9223cae87b60d9ddba1df0a"
+  },
+  "Treasure-doraji-locked": {
+    "path": "media/Treasure-doraji-locked.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-doraji-locked.imageset/Treasure-doraji-locked@3x.png",
+    "sha256": "83d41fcbd6f71e0618bcc09cfff0d589e31f302214e7e44e67c59540e9df0561"
+  },
+  "Treasure-doraji": {
+    "path": "media/Treasure-doraji.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-doraji.imageset/Treasure-doraji@3x.png",
+    "sha256": "420be3b369f1b923828ef5b4995631d73b0bc41823053b838341a77772004bea"
+  },
+  "Treasure-fox-locked": {
+    "path": "media/Treasure-fox-locked.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-fox-locked.imageset/Treasure-fox-locked@3x.png",
+    "sha256": "291e251caa58d15fcb0a6d9b649827298211fc97fe2ef4e0e19af0ec8378ea6a"
+  },
+  "Treasure-fox": {
+    "path": "media/Treasure-fox.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-fox.imageset/Treasure-fox@3x.png",
+    "sha256": "53c720c1db181041df3b8e124954b3befbd456d12eea80e774d2c9a83f2e7896"
+  },
+  "Treasure-ghost-locked": {
+    "path": "media/Treasure-ghost-locked.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-ghost-locked.imageset/Treasure-ghost-locked@3x.png",
+    "sha256": "64e03be03491ae081f0a48e2b2e183d133833c6d368cb90e58be3f104be42583"
+  },
+  "Treasure-ghost": {
+    "path": "media/Treasure-ghost.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-ghost.imageset/Treasure-ghost@3x.png",
+    "sha256": "189e8b62de533b770bdf8602ee0eecd81f85ad192cdd87fb5fd85d1bd0fefce3"
+  },
+  "Treasure-key-locked": {
+    "path": "media/Treasure-key-locked.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-key-locked.imageset/Treasure-key-locked@3x.png",
+    "sha256": "b975b258291c789038aef7f66e2fb202c9e6a2c5dd162aed668383594f6b0877"
+  },
+  "Treasure-key": {
+    "path": "media/Treasure-key.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-key.imageset/Treasure-key@3x.png",
+    "sha256": "6311fbcd502ab43f6c2d7f2fa0208e4de46f956240faf2baf266c6ba880c52e6"
+  },
+  "Treasure-reed-locked": {
+    "path": "media/Treasure-reed-locked.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-reed-locked.imageset/Treasure-reed-locked@3x.png",
+    "sha256": "74c29e98fc03c0a7600204e25e87cbde3a695bf1e15d3f21e2e7b9585bc11cb5"
+  },
+  "Treasure-reed": {
+    "path": "media/Treasure-reed.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-reed.imageset/Treasure-reed@3x.png",
+    "sha256": "a594325d98bc504a499868748eb771e1161a17d4836311ef6ee4e1c0f7cd6714"
+  },
+  "Treasure-sombrero-locked": {
+    "path": "media/Treasure-sombrero-locked.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-sombrero-locked.imageset/Treasure-sombrero-locked@3x.png",
+    "sha256": "6c06f80a0e017947ca6fa60d4725a4901661dff5e22069159e2d105f25b1fb19"
+  },
+  "Treasure-sombrero": {
+    "path": "media/Treasure-sombrero.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-sombrero.imageset/Treasure-sombrero@3x.png",
+    "sha256": "26c29b9cc5182249f8d69ec315de9369c7700ef36ac2076ad40b76a4597a8a8b"
+  },
+  "Treasure-teapot-locked": {
+    "path": "media/Treasure-teapot-locked.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-teapot-locked.imageset/Treasure-teapot-locked@3x.png",
+    "sha256": "bdfb52c092f549072b2eb4877b11c9eb8bdf77d69ab191c86dcc79e2921e1ce8"
+  },
+  "Treasure-teapot": {
+    "path": "media/Treasure-teapot.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-teapot.imageset/Treasure-teapot@3x.png",
+    "sha256": "86e673edb2bddf8ab637634f8d6cf388f1a9ba2b0bcffa8710c8f471728f9f3c"
+  },
+  "Treasure-trophy-locked": {
+    "path": "media/Treasure-trophy-locked.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-trophy-locked.imageset/Treasure-trophy-locked@3x.png",
+    "sha256": "be7c27abd118a0200cd87f3472517d98fd072fbdbea3e7be634f09196e73bca3"
+  },
+  "Treasure-trophy": {
+    "path": "media/Treasure-trophy.png",
+    "source": "ios/Chajajwo/Assets.xcassets/Treasure-trophy.imageset/Treasure-trophy@3x.png",
+    "sha256": "f551c3e793de886d122b5dd6000e7a874731506f10b3be3e3def09d543c21017"
+  }
+}

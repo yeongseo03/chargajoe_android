@@ -22,12 +22,12 @@ final class ShuttleState {
     String status(List<CircularTracker.Position> positions){
         if(!positions.isEmpty()){
             for(CircularTracker.Position p:positions)if(lastKnown(p))return "위치 갱신 지연 · 마지막 확인 위치";
-            return "교내순환 · 운행사 제공 추정 위치";
+            return "교내순환 · 실시간 기반 추정 위치";
         }
         if(failed)return "실시간 위치를 불러오지 못했어요";
         if(!received)return "실시간 위치 확인 중";
-        if(sourceCount==0)return "현재 제공되는 차량 위치가 없어요";
-        return "위치 갱신이 지연되고 있어요";
+        if(sourceCount==0)return "제공된 차량 위치가 없어요";
+        return "운행 중인 셔틀 확인 중";
     }
     String badge(List<CircularTracker.Position> positions){
         if(!positions.isEmpty()){

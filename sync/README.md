@@ -1,5 +1,14 @@
 # iOS main → Android
 
+The explicit 2026-11-28 request targets current iOS main, including its public
+home/dining two-tab presentation, building/amenity/cafe surfaces, local planner
+and nine treasures. That request replaces historical account-first/five-tab
+presentation requirements. Preserve stored account data and private API guards.
+See PARITY-2026-11-28.md and the latest VERIFICATION.md entry. Native UI QA uses
+`-e scenario parity` (the previous `maps` selector is an alias), then the separate
+shuttle regression. iOS reference capture reads the imported upstream lock so
+that reference images can be prepared without prematurely advancing applied.json.
+
 The source of product behavior is myunlee133-beep/charg_a_joe_app:main.
 upstream/ is a pinned reference snapshot, not executable Android code.
 upstream-lock.json records imported source hashes; applied.json records the

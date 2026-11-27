@@ -1,0 +1,101 @@
+[
+  {
+    "id": "fox",
+    "name": "탐험 여우",
+    "place": "정문",
+    "art": "Treasure-fox",
+    "clue": "한 번쯤 사진을 찍지 않았을까?",
+    "blurb": "서울대의 첫인상, 정문 앞을 지키던 탐험 여우. 이제 함께 캠퍼스를 누벼요.",
+    "grade": "common",
+    "latitude": 37.4663,
+    "longitude": 126.94835
+  },
+  {
+    "id": "key",
+    "name": "숨겨진 열쇠",
+    "place": "자하연",
+    "art": "Treasure-key",
+    "clue": "꽥꽥꽥",
+    "blurb": "자하연 오리가 물고 있던 열쇠. 무엇을 여는 열쇠일까요?",
+    "grade": "common",
+    "latitude": 37.46109,
+    "longitude": 126.9538
+  },
+  {
+    "id": "doraji",
+    "name": "도라지",
+    "place": "중앙도서관",
+    "art": "Treasure-doraji",
+    "clue": "도라지",
+    "blurb": "중앙도서관 어딘가에서 자라난 도라지. 책 냄새를 좋아해요.",
+    "grade": "rare",
+    "latitude": 37.4594,
+    "longitude": 126.95199
+  },
+  {
+    "id": "ghost",
+    "name": "공학 유령",
+    "place": "붉은 광장",
+    "art": "Treasure-ghost",
+    "clue": "하나의 유령이 공대를 배회하고 있다.",
+    "blurb": "아랫공대 붉은 광장을 떠도는 유령. 생각보다 친절해요.",
+    "grade": "common",
+    "latitude": 37.45587,
+    "longitude": 126.95123
+  },
+  {
+    "id": "reed",
+    "name": "갈댓닢",
+    "place": "하늘 정원",
+    "art": "Treasure-reed",
+    "clue": "슬슬 추워지는 거 같아",
+    "blurb": "하늘 정원 바람에 흔들리던 갈댓잎 한 장.",
+    "grade": "rare",
+    "latitude": 37.45903,
+    "longitude": 126.95247
+  },
+  {
+    "id": "sombrero",
+    "name": "하얀 솜브레로",
+    "place": "셔틀 승차장",
+    "art": "Treasure-sombrero",
+    "clue": "¡vamos todos! 출발할 시간이야",
+    "blurb": "셔틀 승차장에 누가 두고 간 하얀 솜브레로.",
+    "grade": "rare",
+    "latitude": 37.4659,
+    "longitude": 126.9489
+  },
+  {
+    "id": "teapot",
+    "name": "파란 주전자",
+    "place": "블루포트",
+    "art": "Treasure-teapot",
+    "clue": "커피를 디자인하다",
+    "blurb": "블루포트의 파란 주전자. 커피 향이 아직 남아 있어요.",
+    "grade": "legendary",
+    "latitude": 37.465012,
+    "longitude": 126.957503
+  },
+  {
+    "id": "bear",
+    "name": "공대곰돌이",
+    "place": "39동",
+    "art": "Treasure-bear",
+    "clue": "문 좀 닫아줘…",
+    "blurb": "39동 문 앞을 지키는 공대곰돌이. 문은 꼭 닫아 주세요.",
+    "grade": "legendary",
+    "latitude": 37.45465,
+    "longitude": 126.95157
+  },
+  {
+    "id": "trophy",
+    "name": "마이너 트로피",
+    "place": "기숙사 라커",
+    "art": "Treasure-trophy",
+    "clue": "어쩌다 관악사는 강팀이 되었는가",
+    "blurb": "기숙사 라커에 잠들어 있던 관악사의 트로피.",
+    "grade": "legendary",
+    "latitude": 37.46149,
+    "longitude": 126.9581
+  }
+]

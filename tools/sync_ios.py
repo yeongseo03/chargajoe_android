@@ -34,8 +34,12 @@ def main():
         if role != "anon":
             raise ValueError("Refusing to import a privileged Supabase JWT")
     assets = ROOT / "app/src/main/assets"
-    resources = {"Resources/meals.json": "meals.json", "Resources/campus_buildings.json": "campus_buildings.json",
+    catalog_path = "Core/Resources/campus_buildings.json" if (app / "Core/Resources/campus_buildings.json").exists() else "Resources/campus_buildings.json"
+    resources = {"Resources/meals.json": "meals.json", catalog_path: "campus_buildings.json",
                  "Core/Resources/circular_route.json": "circular_route.json"}
+    for name in ("building_photos", "campus_amenity_details", "campus_venues", "research_labs"):
+        if (app / f"Core/Resources/{name}.json").exists():
+            resources[f"Core/Resources/{name}.json"] = name + ".json"
     map_pin = ROOT / "sync/map-features.json"
     maps = json.loads(map_pin.read_text(encoding="utf-8")) if map_pin.exists() else {}
     for original, target in resources.items():
@@ -80,7 +84,7 @@ def main():
     contract = {"source_repository": "myunlee133-beep/charg_a_joe_app", "source_branch": "main", "source_commit": revision,
                 "supabase_url": config["COMMUNITY_SUPABASE_URL"], "supabase_publishable_key": public_key,
                 "kakao_native_key": config["KAKAO_APP_KEY"],
-                "tabs": ["home", "quests", "dining", "lostFound", "community", "me"],
+                "tabs": ["home", "dining"],
                 "quest_persistence": "session_only",
                 "meals_endpoint": re.search(r'static let endpoint = URL\(string: "([^"\n]+)"', (app / "DiningData.swift").read_text(encoding="utf-8")).group(1)}
     dump(assets / "ios-contract.json", contract)
@@ -93,16 +97,40 @@ def main():
     icon_sources = {"Assets.xcassets/RestaurantPin.imageset/RestaurantPin@3x.png": "pin_food.png", "Assets.xcassets/ShuttleStop.imageset/ShuttleStop@3x.png": "pin_stop.png"}
     for original, target in icon_sources.items():
         (ROOT / "app/src/main/res/drawable-nodpi" / target).write_bytes((app / original).read_bytes())
+    media = {}
+    for folder in sorted((app / "Assets.xcassets").glob("*.imageset")):
+        name = folder.stem
+        if not name.startswith(("BuildingPhoto-", "PlaceMenu-", "Treasure-", "AR")):
+            continue
+        choices = sorted(p for p in folder.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg"))
+        if choices:
+            original = choices[-1]
+            relative = "media/" + name + original.suffix.lower()
+            (assets / "media").mkdir(exist_ok=True)
+            (assets / relative).write_bytes(original.read_bytes())
+            media[name] = {"path": relative, "source": original.relative_to(source).as_posix(), "sha256": hashlib.sha256(original.read_bytes()).hexdigest()}
+    dump(assets / "ios-media.json", media)
+    landmarks = (app / "Core/Landmarks.swift")
+    if landmarks.exists():
+        rows = []
+        for block in re.findall(r'\.init\(id:.*?blurb: "[^"\n]*"\)', landmarks.read_text(encoding="utf-8"), re.S):
+            row = dict(re.findall(r'(\w+): "([^"\n]*)"', block))
+            row["grade"] = re.search(r'grade: \.(\w+)', block).group(1)
+            row.update({k: float(v) for k, v in re.findall(r'(latitude|longitude): ([\d.]+)', block)})
+            rows.append(row)
+        if len(rows) != 9:
+            raise ValueError("Review changed treasure catalog before importing")
+        dump(assets / "landmarks.json", rows)
     hashes = {}
     for directory in ("ios", "backend", "docs"):
         for path in sorted((source / directory).rglob("*")):
             if path.is_symlink() or not path.resolve().is_relative_to(source):
                 raise ValueError(f"Refusing out-of-tree reference: {path}")
-            if not path.is_file() or path.suffix not in (".swift", ".plist", ".sql", ".md", ".yml", ".json", ".png"):
+            if not path.is_file() or path.suffix not in (".swift", ".plist", ".sql", ".md", ".yml", ".json", ".png", ".jpg", ".jpeg"):
                 continue
             rel = path.relative_to(source).as_posix()
             data = path.read_bytes()
-            if path.suffix != ".png":
+            if path.suffix not in (".png", ".jpg", ".jpeg"):
                 data = data.replace(b"\r\n", b"\n")
             target = ROOT / "upstream" / rel
             target.parent.mkdir(parents=True, exist_ok=True)

@@ -28,10 +28,12 @@ public final class DirectionsPlannerActivity extends UiActivity {
         try{catalog=new BuildingCatalog(CampusData.array(this,"campus_buildings.json"));}
         catch(Exception e){catalog=new BuildingCatalog(new org.json.JSONArray());}
         destination=catalog.find(saved==null?getIntent().getStringExtra("destination_id"):saved.getString("destination_id"));
+        if(saved==null)origin=catalog.find(getIntent().getStringExtra("origin_id"));
         if(saved!=null){origin=catalog.find(saved.getString("origin_id"));try{mode=DirectionsURL.Transport.valueOf(saved.getString("mode","WALK"));}catch(Exception ignored){}}
         shell=column();insetScreen(shell);render();
     }
     String route(){return origin!=null&&destination!=null&&!BuildingCatalog.text(origin,"id").equals(BuildingCatalog.text(destination,"id"))?DirectionsURL.route(DirectionsURL.Endpoint.building(origin),DirectionsURL.Endpoint.building(destination),mode):null;}
+    static void open(Context context,JSONObject origin,JSONObject destination){context.startActivity(new Intent(context,DirectionsPlannerActivity.class).putExtra("origin_id",BuildingCatalog.text(origin,"id")).putExtra("destination_id",BuildingCatalog.text(destination,"id")));}
     void render(){
         shell.removeAllViews();Button close=button("닫기",this::finish);close.setPadding(0,0,0,0);toolbar(shell,"건물 간 길찾기",null,close);
         LinearLayout page=page();shell.addView(scroll(page),new LinearLayout.LayoutParams(-1,0,1));

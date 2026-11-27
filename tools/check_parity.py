@@ -36,10 +36,22 @@ def main():
                 assert hashlib.sha256((ROOT / "upstream-features/maps" / f"pr-{request['number']}" / relative).read_bytes()).hexdigest() == digest, relative
         for name in maps["native_features"]:
             assert (ROOT / "app/src/main/java/org/chargajoe/chajajwo" / name).is_file(), name
-    for original, target in [("Resources/meals.json", "meals.json"), ("Resources/campus_buildings.json", "campus_buildings.json"), ("Core/Resources/circular_route.json", "circular_route.json")]:
+    catalog = "Core/Resources/campus_buildings.json" if (app / "Core/Resources/campus_buildings.json").exists() else "Resources/campus_buildings.json"
+    resources = [("Resources/meals.json", "meals.json"), (catalog, "campus_buildings.json"), ("Core/Resources/circular_route.json", "circular_route.json")]
+    resources += [(f"Core/Resources/{name}.json", f"{name}.json") for name in ("building_photos", "campus_venues", "research_labs", "campus_amenity_details") if (app / f"Core/Resources/{name}.json").exists()]
+    for original, target in resources:
         override = maps.get("resource_overrides", {}).get(target) if maps else None
         reference = ROOT / "upstream-features/maps" / f"pr-{override['pr']}" / override["path"] if override else app / original
         assert reference.read_bytes() == (assets / target).read_bytes(), target
+    if (assets / "ios-media.json").exists():
+        for name, entry in json.loads((assets / "ios-media.json").read_text(encoding="utf-8")).items():
+            assert hashlib.sha256((assets / entry["path"]).read_bytes()).hexdigest() == entry["sha256"], name
+            assert (assets / entry["path"]).read_bytes() == (ROOT / "upstream" / entry["source"]).read_bytes(), name
+        treasures = json.loads((assets / "landmarks.json").read_text(encoding="utf-8"))
+        assert len(treasures) == 9 and len({t["id"] for t in treasures}) == 9
+        source = (app / "Core/Landmarks.swift").read_text(encoding="utf-8")
+        assert all(all(t[k] in source for k in ("id", "name", "clue", "blurb", "art")) for t in treasures)
+        assert contract["tabs"] == ["home", "dining"]
     required = set()
     for name in ("CommunityAPI.swift", "LostFoundAPI.swift"):
         required |= set(re.findall(r'"((?:community|lf|account|quest)_[a-z_]+)"', (app / name).read_text(encoding="utf-8")))

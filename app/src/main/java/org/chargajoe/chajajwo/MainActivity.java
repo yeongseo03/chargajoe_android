@@ -39,10 +39,7 @@ public final class MainActivity extends UiActivity {
         preview=BuildConfig.DEBUG&&getIntent().getBooleanExtra("preview_content",false)&&getIntent().getData()==null;
         if(preview)buildAuthenticated();
         else if(getIntent().getData()!=null)authCallback(getIntent().getData().toString());
-        else if(service.signedIn()){
-            LinearLayout loading=page();note(loading,"로그인 정보를 확인하고 있어요…");setScreen(loading);
-            async(()->{service.prepare();return true;},ok->accountChanged(),error->{showAccount();accounts.message=error;accounts.render();});
-        }else accountChanged();
+        else {buildAuthenticated();handlePublicIntent();}
     }
     void setScreen(View view){
         FrameLayout root=new FrameLayout(this);root.setBackgroundColor(AccountScreen.CANVAS);
@@ -67,8 +64,8 @@ public final class MainActivity extends UiActivity {
         setScreen(root);
         content=new FrameLayout(this);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout nav=row();nav.setBackgroundColor(WHITE);nav.setPadding(0,dp(9),0,dp(5));nav.setElevation(dp(1));root.addView(nav);
-        // The user temporarily hid the community tab. Its account/activity APIs remain available.
-        String[][] destinations={{"home","⌂","홈"},{"quests","ϟ","퀘스트"},{"dining","♨","식당"},{"lostFound","□","분실물"},{"me","○","내 정보"}};
+        // Current iOS main is the public home/dining build, per the requested 1:1 port.
+        String[][] destinations={{"home","⌂","홈"},{"dining","♨","식당"}};
         for(String[] entry:destinations){
             Button b=button(entry[2],0,SUB,()->showTab(entry[0]));b.setTextSize(10);b.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);b.setPadding(0,0,0,0);b.setContentDescription(entry[2]);b.setElevation(0);
             int res=entry[0].equals("home")?R.drawable.ic_house:entry[0].equals("quests")?R.drawable.ic_zap:entry[0].equals("dining")?R.drawable.ic_utensils:entry[0].equals("lostFound")?R.drawable.ic_package:entry[0].equals("community")?R.drawable.ic_messages_square:R.drawable.ic_circle_user_round;
@@ -79,15 +76,19 @@ public final class MainActivity extends UiActivity {
         pages.put("home",home.view);pages.put("quests",quests.view);pages.put("lostFound",lostFound.view);
         for(View page:pages.values()){content.addView(page,new FrameLayout.LayoutParams(-1,-1));page.setVisibility(View.GONE);}
         showTab(BuildConfig.DEBUG && getIntent().hasExtra("screen")?getIntent().getStringExtra("screen"):"home");
-        quests.refresh(true);refreshDining();
+        refreshDining();
     }
-    @Override protected void onNewIntent(android.content.Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent.getData()!=null)authCallback(intent.getData().toString());}
+    @Override protected void onNewIntent(android.content.Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent.getData()!=null)authCallback(intent.getData().toString());else handlePublicIntent();}
+    void handlePublicIntent(){
+        String foodId=getIntent().getStringExtra("food");if(foodId!=null&&home!=null){getIntent().removeExtra("food");AppData.Place place=dining.place(foodId);if(place!=null){showTab("home");home.showFood(place);}}
+        String visit=getIntent().getStringExtra("visit_building");if(visit!=null&&home!=null){getIntent().removeExtra("visit_building");JSONObject building=campus.catalog.find(visit);if(building!=null){showTab("home");home.selectBuilding(building,true);startActivity(new android.content.Intent(this,BuildingActivity.class).putExtra("building",visit).putExtra("tasks",true));}}
+    }
     void authCallback(String value){
         preview=false;authPending=true;dismissDialogs();LinearLayout loading=page();note(loading,"인증 응답을 확인하고 있어요…");if(home!=null)home.stop();setScreen(loading);
         async(()->{service.callback(value);return true;},ok->{authPending=false;getIntent().setData(null);if(service.ready())buildAuthenticated();else accountChanged();},error->{authPending=false;getIntent().setData(null);if(service.ready()){buildAuthenticated();toast(error);}else{showAccount();accounts.message=error;accounts.render();}});
     }
     void showTab(String next){
-        if(!preview&&!service.ready()){accountChanged();return;}
+        if(!next.equals("home")&&!next.equals("dining")&&!preview&&!service.ready()){auth(()->{});return;}
         if(next.equals("dining"))restaurants();
         if(!next.equals("me")&&!pages.containsKey(next))next="home";
         if(home!=null)home.stop();
@@ -95,14 +96,14 @@ public final class MainActivity extends UiActivity {
         for(Map.Entry<String,View> p:pages.entrySet())p.getValue().setVisibility(p.getKey().equals(next)?View.VISIBLE:View.GONE);
         for(Map.Entry<String,Button> p:tabs.entrySet()){boolean selected=p.getKey().equals(next);p.getValue().setTextColor(selected?TEAL:SUB);p.getValue().setSelected(selected);p.getValue().getCompoundDrawables()[1].setTint(selected?TEAL:SUB);}
         View shown=pages.get(next);shown.setAlpha(.5f);shown.animate().alpha(1).setDuration(140).start();
-        if(next.equals("home")){home.start();lostFound.refresh(false);}
+        if(next.equals("home"))home.start();
         if(next.equals("lostFound"))lostFound.refresh(false);
         if(next.equals("community"))community.refresh(false);
         if(next.equals("quests"))quests.refresh(false);
     }
     DiningScreen restaurants(){if(restaurants==null){restaurants=new DiningScreen(this);content.addView(restaurants.view,new FrameLayout.LayoutParams(-1,-1));restaurants.view.setVisibility(tab.equals("dining")?View.VISIBLE:View.GONE);pages.put("dining",restaurants.view);}return restaurants;}
     void accountChanged(){
-        if(!service.ready()){showAccount();return;}
+        if(!service.ready()){if(content==null||!pageUser.isEmpty())buildAuthenticated();return;}
         if(content==null||!pageUser.equals(service.userId()))buildAuthenticated();
         else{lostFound.clearPrivate();community.clearPrivate();lostFound.refresh(true);if(tab.equals("community"))community.refresh(true);if(tab.equals("me"))drawMe();}
     }
@@ -162,7 +163,7 @@ public final class MainActivity extends UiActivity {
     void back(){if(accounts!=null&&accounts.working)return;if(home==null){if(accounts!=null&&!accounts.mode.equals("login")&&!service.signedIn())accounts.switchMode("login");else finish();return;}if(!tab.equals("home"))showTab("home");else if(home.closeSheet()){}else finish();}
     @android.annotation.SuppressLint("GestureBackNavigation") // API 33+ uses the registered OnBackInvokedCallback above.
     @Override public void onBackPressed(){back();}
-    @Override protected void onResume(){super.onResume();if(home!=null&&!authPending&&(preview||service.ready())&&tab.equals("home"))home.start();if(home!=null&&dining!=null)refreshDining();}
+    @Override protected void onResume(){super.onResume();if(home!=null&&!authPending&&tab.equals("home"))home.start();if(home!=null&&dining!=null)refreshDining();}
     @Override protected void onPause(){if(home!=null)home.stop();super.onPause();}
     @Override protected void onDestroy(){if(home!=null)home.destroy();if(service!=null)service.unlisten(sessionListener);super.onDestroy();}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(home!=null)home.permissionResult();}

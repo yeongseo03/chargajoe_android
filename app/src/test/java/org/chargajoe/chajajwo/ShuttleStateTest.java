@@ -75,7 +75,7 @@ public class ShuttleStateTest {
     @Test public void emptyFeedUsesGracePeriodThenShowsNoLocationsWithoutClaimingServiceStatus() throws Exception {
         ShuttleState s=new ShuttleState(tracker());accept(s,0,bus(136));accept(s,5,new JSONArray());
         assertTrue(s.status(s.tracker.positions(5)).contains("마지막 확인"));
-        assertEquals("현재 제공되는 차량 위치가 없어요",s.status(s.tracker.positions(20)));
+        assertEquals("제공된 차량 위치가 없어요",s.status(s.tracker.positions(20)));
         assertEquals("셔틀 위치 없음",s.badge(s.tracker.positions(20)));
     }
     @Test public void unchangedIndependentObservationsDoNotInventMovement() throws Exception {
@@ -98,5 +98,11 @@ public class ShuttleStateTest {
     @Test public void cancelledRequestNeverOpensNetwork() throws Exception {
         ShuttleFeed.Request request=new ShuttleFeed.Request(()->0);request.cancel();
         try{request.fetch();fail("Cancelled request executed");}catch(java.io.IOException expected){assertTrue(expected.getMessage().contains("cancelled"));}
+    }
+    @Test public void parkedVehicleExpiresAfterThreeMinutesWithoutInventingMovement() throws Exception {
+        CircularTracker t=tracker();t.update(bus(136),0);t.update(bus(138),5);
+        for(int time=10;time<=180;time+=5)t.update(bus(138),time);
+        assertEquals(1,t.positions(184).size());t.update(bus(138),185);assertTrue(t.positions(185).isEmpty());
+        t.update(bus(140),190);assertEquals(1,t.positions(190).size());assertTrue(t.positions(190).get(0).changes>0);
     }
 }

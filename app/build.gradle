@@ -31,6 +31,9 @@ android {
         applicationId 'org.chargajoe.chajajwo'
         minSdk 26
         targetSdk 36
+        // Kakao Maps ships ARM libraries. Keep ARCore from selecting an x86-only
+        // install that cannot load Kakao's native library (including ARM bridge QA).
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
         versionCode 5
         versionName '1.1.2'
         testInstrumentationRunner 'org.chargajoe.chajajwo.ShuttleMapTestRunner'
@@ -73,6 +76,7 @@ android {
 }
 
 dependencies {
+    implementation 'com.google.ar:core:1.48.0'
     implementation 'com.kakao.maps.open:android:2.15.2'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20250517'

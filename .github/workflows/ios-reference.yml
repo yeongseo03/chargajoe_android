@@ -9,9 +9,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Read implemented iOS revision
+      - name: Read imported iOS revision for visual comparison
         id: source
-        run: echo "sha=$(python3 -c 'import json; print(json.load(open("sync/applied.json"))["ios_commit"])')" >> "$GITHUB_OUTPUT"
+        run: echo "sha=$(python3 -c 'import json; print(json.load(open("sync/upstream-lock.json"))["commit"])')" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: myunlee133-beep/charg_a_joe_app
@@ -32,7 +32,7 @@ jobs:
       - name: Build unmodified product views
         working-directory: ios-reference
         run: xcodebuild -project ios/Chajajwo.xcodeproj -scheme Chajajwo -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ReferenceBuild" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/reference-build.log" 2>&1 || { tail -80 "$RUNNER_TEMP/reference-build.log"; exit 1; }
-      - name: Capture all six logged-out tabs
+      - name: Capture current public tabs and treasure screens
         run: |
           DEVICE_ID=$(xcrun simctl list devices available --json | python3 -c 'import sys,json; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
           xcrun simctl boot "$DEVICE_ID"
@@ -41,13 +41,21 @@ jobs:
           xcrun simctl privacy "$DEVICE_ID" grant location org.chargajoe.chajajwo
           xcrun simctl status_bar "$DEVICE_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
           mkdir -p "$RUNNER_TEMP/ios-reference"
-          for TAB in home quests dining lostFound community me; do
+          for TAB in home dining; do
             xcrun simctl launch "$DEVICE_ID" org.chargajoe.chajajwo "-preview-tab-$TAB"
             sleep 12
             xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/ios-reference/$TAB.png"
             xcrun simctl terminate "$DEVICE_ID" org.chargajoe.chajajwo
           done
-          cp sync/applied.json "$RUNNER_TEMP/ios-reference/source-revision.json"
+          for PREVIEW in treasure-dex treasure-ar; do
+            EXTRA=''
+            if [ "$PREVIEW" = 'treasure-ar' ]; then EXTRA='fox'; fi
+            xcrun simctl launch "$DEVICE_ID" org.chargajoe.chajajwo "-preview-$PREVIEW" $EXTRA
+            sleep 5
+            xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/ios-reference/$PREVIEW.png"
+            xcrun simctl terminate "$DEVICE_ID" org.chargajoe.chajajwo
+          done
+          cp sync/upstream-lock.json "$RUNNER_TEMP/ios-reference/source-revision.json"
       - uses: actions/upload-artifact@v4
         with:
           name: iOS-native-reference

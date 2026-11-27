@@ -1,3 +1,37 @@
+# Latest iOS app correspondence — 2026-11-28
+
+The user's current request targets iOS main `b7cb1f460289`, including its public
+Home/Dining two-tab build. Previous account-first and five-tab screenshots below
+are historical, not the target for this port.
+
+Native source building/pharmacy/cafe captures come from iOS run 45942942011 at
+`3550f80d65f3`; their relevant product files match latest main. Original images
+are bundled byte-for-byte (39 source-path/hash pins). Android captures use the
+actual installed native app at 402dp and 320dp/130% text, with OS safe areas kept
+visible. The source screenshots and candidate captures are in
+`sync/screenshots/2026-11-28-parity/`.
+
+Corrections made during comparison: public navigation and absence of the old quest
+peek; 44dp map chips and facility groups; short-brand search; building photo crop;
+source-colored wrapping amenity badges; building hub tabs and compact map card;
+side-by-side directions/dial actions; complete-card cafe menu touch target;
+source lab topics/disclosure and preserved back/search state; pending/completed
+local tasks with fixed add action; timetable/free periods; nine original locked
+silhouettes and clue/grade hierarchy; original AR badge/fox/chest and reveal.
+
+The map SDK's building-level amenity pin anchors its round icon at the building
+coordinate, shows its count and displays the name at zoom 17+, hiding below zoom
+14. Proximity foxes use a separate layer and the source's small fantasy wandering
+animation; this is completely separate from shuttle tracking. Bus positions never
+acquire invented movement.
+
+Native tests cover view navigation and persistence; visual inspection is separate
+from resource/RPC checks. Local map tiles and physical AR/GPS remain outside this
+visual certification. Android text rendering, icons and OS permission UI differ
+from iOS. See sync/VERIFICATION.md for complete evidence and limits.
+
+---
+
 # Native directions/map checks — 2026-11-21
 
 Incoming iOS main f59bddc10b9c is the exact PR #14 product source previously pinned

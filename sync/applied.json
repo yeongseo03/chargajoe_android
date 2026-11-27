@@ -1,5 +1,5 @@
 {
-  "ios_commit": "f59bddc10b9cc19d060b6114a539c03b63b6a4c7",
+  "ios_commit": "b7cb1f4602893fdeb042783a6aa705349dfa3e93",
   "features": {
     "home": "app/src/main/java/org/chargajoe/chajajwo/HomeMap.java",
     "quests": "app/src/main/java/org/chargajoe/chajajwo/QuestScreen.java",
@@ -11,6 +11,12 @@
     "mapLayout": "app/src/main/java/org/chargajoe/chajajwo/MapMarkerLayout.java",
     "auth": "app/src/main/java/org/chargajoe/chajajwo/SupabaseApi.java",
     "directions": "app/src/main/java/org/chargajoe/chajajwo/DirectionsActivity.java",
-    "routePlanner": "app/src/main/java/org/chargajoe/chajajwo/DirectionsPlannerActivity.java"
+    "routePlanner": "app/src/main/java/org/chargajoe/chajajwo/DirectionsPlannerActivity.java",
+    "buildings": "app/src/main/java/org/chargajoe/chajajwo/BuildingActivity.java",
+    "amenities": "app/src/main/java/org/chargajoe/chajajwo/PlaceDirectory.java",
+    "campusPlanner": "app/src/main/java/org/chargajoe/chajajwo/PlannerActivity.java",
+    "visitReminders": "app/src/main/java/org/chargajoe/chajajwo/VisitReminderReceiver.java",
+    "treasures": "app/src/main/java/org/chargajoe/chajajwo/TreasureActivity.java",
+    "arCamera": "app/src/main/java/org/chargajoe/chajajwo/ArTreasureCamera.java"
   }
 }

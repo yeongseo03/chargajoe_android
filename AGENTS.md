@@ -1,5 +1,16 @@
 # Android follows iOS main
 
+## Current explicit 1:1 request (2026-11-28)
+
+The user requested a complete port of latest iOS main into Android and pushing
+the result. Latest main is the public home/dining two-tab build. That explicit
+request supersedes the historical account-first and five-tab presentation below;
+keep private account APIs and stored user data, but do not insert old account or
+quest screens into the new public launch. The catalog now lives in Core/Resources.
+The PR #16 resource override is reconciled into current main. Preserve the separate
+Android Kakao key and the shuttle source-age/outlier protections. Follow current
+iOS's confirmed-movement and 180-second parked-vehicle visibility rules.
+
 The user explicitly authorizes keeping this repository updated from
 https://github.com/myunlee133-beep/charg_a_joe_app main, including committing
 and pushing tested Android source changes. Do not change the iOS repository.

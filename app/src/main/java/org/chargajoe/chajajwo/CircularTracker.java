@@ -127,7 +127,7 @@ final class CircularTracker {
     }
     List<Position> positions(double now) {
         List<Position> out=new ArrayList<>();
-        for(Bus b:buses.values())if(now-b.seenAt<STALE) {
+        for(Bus b:buses.values())if(now-b.seenAt<STALE&&now-b.movedAt<180) {
             double d=b.display(now),road=mod(d,totalRoad());int i=0;
             for(int j=0;j<roadStarts.size();j++)if(roadStarts.get(j)<=road)i=j;
             double t=Math.min(1,Math.max(0,(road-roadStarts.get(i))/Math.max(.001,roadLengths.get(i))));

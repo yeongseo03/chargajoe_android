@@ -49,12 +49,7 @@
       }
     }
   ],
-  "resource_overrides": {
-    "campus_buildings.json": {
-      "pr": 16,
-      "path": "ios/Chajajwo/Resources/campus_buildings.json"
-    }
-  },
+  "resource_overrides": {},
   "native_features": [
     "BuildingCatalog.java",
     "BuildingHitTest.java",
@@ -71,5 +66,6 @@
     "Preserve Android shuttle stability and stops-only map"
   ],
   "verification": "sync/VERIFICATION.md",
-  "implemented_on": "2026-11-15"
+  "implemented_on": "2026-11-15",
+  "reconciled_catalog_commit": "b7cb1f4602893fdeb042783a6aa705349dfa3e93"
 }

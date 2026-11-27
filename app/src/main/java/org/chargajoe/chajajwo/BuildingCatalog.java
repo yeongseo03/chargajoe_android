@@ -29,15 +29,18 @@ final class BuildingCatalog {
     }
     List<JSONObject> all(){List<JSONObject> out=new ArrayList<>();for(int i=0;i<rows.length();i++)out.add(rows.optJSONObject(i));out.sort(this::compare);return out;}
     JSONObject find(String id){for(int i=0;i<rows.length();i++)if(text(rows.optJSONObject(i),"id").equals(id))return rows.optJSONObject(i);return null;}
-    List<JSONObject> search(String query){
+    List<JSONObject> search(String query){return search(query,true);}
+    List<JSONObject> searchBuildings(String query){return search(query,false);}
+    private List<JSONObject> search(String query,boolean includeFacilities){
         List<String> terms=new ArrayList<>();for(String term:Normalizer.normalize(query,Normalizer.Form.NFKC).trim().split("\\s+")){String key=normalize(term);if(!key.isEmpty())terms.add(key);}
         List<JSONObject> result=new ArrayList<>();if(terms.isEmpty())return result;
         for(int i=0;i<rows.length();i++){
             JSONObject b=rows.optJSONObject(i),details=b.optJSONObject("details");List<String> fields=new ArrayList<>();
-            fields.add(normalize(text(b,"number")));fields.add(normalize(text(b,"number")+"동"));fields.add(normalize(text(b,"name")));fields.add(normalize(text(details,"englishName")));
+            fields.add(normalize(text(b,"number")));fields.add(normalize(text(b,"number")+"동"));fields.add(normalize(text(b,"name")));
             JSONArray facilities=details==null?null:details.optJSONArray("facilities");
-            if(facilities!=null)for(int j=0;j<facilities.length();j++)fields.add(normalize(text(facilities.optJSONObject(j),"name")));
-            if(terms.stream().allMatch(term->fields.stream().anyMatch(field->field.contains(term))))result.add(b);
+            if(includeFacilities&&facilities!=null)for(int j=0;j<facilities.length();j++)fields.add(normalize(text(facilities.optJSONObject(j),"name")));
+            String english=text(details,"englishName");List<String> englishWords=new ArrayList<>();for(String word:english.split("[^\\p{L}]+"))englishWords.add(normalize(word));
+            if(terms.stream().allMatch(term->fields.stream().anyMatch(field->field.contains(term))||(term.matches("[a-z]{1,2}")?englishWords.contains(term):normalize(english).contains(term))))result.add(b);
         }
         String key=normalize(query);
         result.sort((a,b)->{boolean ae=exact(a,key),be=exact(b,key);return ae!=be?(ae?-1:1):compare(a,b);});return result;
@@ -45,7 +48,7 @@ final class BuildingCatalog {
     private static boolean exact(JSONObject b,String query){String n=text(b,"number");return !n.isEmpty()&&(normalize(n).equals(query)||normalize(n+"동").equals(query));}
     private int compare(JSONObject a,JSONObject b){
         if(text(a,"number").isEmpty()!=text(b,"number").isEmpty())return text(a,"number").isEmpty()?1:-1;
-        int order=collator.compare(title(a),title(b));return order!=0?order:text(a,"id").compareTo(text(b,"id"));
+        int order=PlaceDirectory.natural(title(a),title(b));return order!=0?order:text(a,"id").compareTo(text(b,"id"));
     }
     JSONObject nearest(double latitude,double longitude,double metres){
         if(!validCoordinate(latitude,longitude)||!Double.isFinite(metres)||metres<0)return null;

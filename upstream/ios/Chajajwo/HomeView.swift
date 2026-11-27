@@ -11,6 +11,14 @@ struct HomeView: View {
     @State private var zoomRequest = 0
     @State private var query = ""
     @State private var focusedBuilding: CampusBuilding?
+    @State private var exploredBuilding: CampusBuilding?
+    @State private var focusedAmenity: CampusAmenity?
+    @State private var browsingAmenities = false
+    @State private var amenityKind: CampusAmenityKind?
+    @State private var buildingAmenityKind: CampusAmenityKind?
+    @State private var explorerHeight: CGFloat = 0
+    @State private var openVisitTasks = false
+    @State private var pendingBuildingRoute: CampusBuilding?
     @State private var buildingDirectionsRequest: BuildingDirectionsRequest?
     @State private var focusSerial = 0
     @StateObject private var userLocation = UserLocationService()
@@ -20,14 +28,26 @@ struct HomeView: View {
     @State private var showLocationSettings = false
     @State private var placeSheet = SheetDetent.normal  // 건물·분실물 핀·정류장·식단 시트 단계
     @State private var bottomHeight: CGFloat = 0        // 하단 시트 높이. 내 위치 버튼을 그 위에 둔다
+    @State private var topBarBottom: CGFloat = 0
+    @State private var mapFrame: CGRect = .zero
     @FocusState private var searchFocused: Bool
+    @StateObject private var landmarks = LandmarkCollection()
+    @State private var arLandmark: Landmark?
+    @State private var showDex = false
 
-    private var searchResults: [CampusBuilding] { CampusBuildingCatalog.search(query) }
+    private var searchResults: [CampusBuilding] { CampusBuildingCatalog.search(query, includeFacilityNames: false) }
+    private var amenityResults: [CampusAmenity] {
+        let key = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return key.allSatisfy({ $0.isNumber || $0 == "-" || $0 == "동" }) ? [] : CampusAmenities.search(query)
+    }
+    private var browsedAmenities: [CampusAmenity] {
+        CampusAmenities.mapGroups(kind: amenityKind).flatMap(\.amenities)
+    }
     private var hasSearchText: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     // The three pre-existing example hubs are NOT official centers: do not render them.
     private var places: [Place] {
-        if store.lostMapOnly { return [] }
+        if store.lostMapOnly || browsingAmenities { return [] }
         return Place.all.filter {
             switch store.homeFilter {
             case .all: $0.type != .hub
@@ -38,11 +58,16 @@ struct HomeView: View {
         }
     }
     private var lostPins: [LostFoundMapPin] {
-        store.lostMapOnly || store.homeFilter == .all ? lf.pins : []
+        [] // 식당·셔틀 전용 빌드
     }
     private var quests: [Quest] {
-        guard !store.lostMapOnly, store.homeFilter == .all || store.homeFilter == .quests else { return [] }
-        return store.quests.filter { !hasSearchText || ($0.title + $0.place + $0.building).localizedCaseInsensitiveContains(query) }
+        [] // 식당·셔틀 전용 빌드
+    }
+    private var hereCoordinate: CampusCoordinate? {
+        userLocation.coordinate.map { CampusCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
+    }
+    private var nearbyTreasures: [Landmark] {
+        hereCoordinate.map { Landmark.nearby(to: $0, excluding: landmarks.ids) } ?? []
     }
     private var counts: [String: Int] {
         Dictionary(grouping: store.items, by: \.hub).mapValues(\.count)
@@ -53,6 +78,7 @@ struct HomeView: View {
             mainMap
 
             topBar
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { topBarBottom = $0 }
         }
         .overlay(alignment: .bottomTrailing) {
             myLocationButton
@@ -60,13 +86,39 @@ struct HomeView: View {
                 .padding(.bottom, bottomHeight + 16) // 지금 떠 있는 하단 시트 바로 위
         }
         .overlay(alignment: .bottom) {
-            VStack(spacing: 0) { bottomContent } // 시트가 없을 때도 높이 0으로 재도록 감싼다
+            VStack(spacing: 0) { // 시트가 없을 때도 높이 0으로 재도록 감싼다
+                bottomContent
+            }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomHeight = $0 }
         }
         .onChange(of: placeSheetKey) { _, _ in placeSheet = .normal }
+        .fullScreenCover(item: $arLandmark) { landmark in
+            LandmarkARView(landmark: landmark, collection: landmarks)
+        }
+        .fullScreenCover(isPresented: $showDex) { LandmarkDexView(collection: landmarks, here: hereCoordinate) }
         .sheet(item: $store.selectedQuest) { QuestDetailView(quest: $0) }
         .sheet(item: $buildingDirectionsRequest) { request in
             BuildingDirectionsView(destination: request.destination)
+        }
+        .sheet(item: $exploredBuilding, onDismiss: {
+            explorerHeight = 0
+            openVisitTasks = false
+            focusedAmenity = nil
+            if let building = pendingBuildingRoute {
+                pendingBuildingRoute = nil
+                buildingDirectionsRequest = .init(destination: building)
+            }
+        }) { building in
+            BuildingExplorerSheet(building: building, onRestaurant: { place in
+                exploredBuilding = nil
+                browsingAmenities = false
+                clearMapSelection()
+                store.select(place.id)
+            }, onDirections: {
+                pendingBuildingRoute = building
+                exploredBuilding = nil
+            }, onHeightChange: { explorerHeight = $0 }, showTasksOnOpen: openVisitTasks,
+               initialKind: buildingAmenityKind, initialAmenity: focusedAmenity)
         }
         .sheet(item: $selectedQuestGroup) { group in
             NavigationStack {
@@ -89,11 +141,25 @@ struct HomeView: View {
             if scenePhase == .active && store.tab == .home { userLocation.start() }
             Task { await lf.prepare() }
             if let id = store.lostPinID { selectedLostPinID = id }
+            openPendingVisit()
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-preview-map-selected") { selectedMapQuest = store.quests.first }
+            if ProcessInfo.processInfo.arguments.contains("-preview-map-building-center") { store.homeFilter = .food }
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-preview-place-building"),
+               ProcessInfo.processInfo.arguments.indices.contains(index + 1),
+               let building = CampusBuildingCatalog.all.first(where: { $0.number == ProcessInfo.processInfo.arguments[index + 1] }) {
+                focus(on: building, preserveFilter: true)
+                exploredBuilding = building
+            }
+            if ProcessInfo.processInfo.arguments.contains("-preview-treasure-dex") { showDex = true }
+            if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-preview-treasure-ar"),
+               i + 1 < ProcessInfo.processInfo.arguments.count {
+                arLandmark = Landmark.all.first { $0.id == ProcessInfo.processInfo.arguments[i + 1] }
+            }
             #endif
         }
         .onChange(of: store.lostPinID) { _, newValue in selectedLostPinID = newValue }
+        .onReceive(NotificationCenter.default.publisher(for: CampusVisitNotifications.selected)) { _ in openPendingVisit() }
         .onDisappear { userLocation.stop(); pendingUserFocus = false }
         .onChange(of: store.tab) { _, tab in
             if tab == .home && scenePhase == .active { userLocation.start() }
@@ -125,7 +191,8 @@ struct HomeView: View {
 
 
     private var mainMap: some View {
-        KakaoMapView(places: places, counts: counts, selected: store.sel, sheetOpen: store.open,
+        KakaoMapView(places: places, counts: counts, selected: store.open ? store.sel : "", bottomInset: max(bottomHeight, exploredBuilding == nil ? 0 : explorerHeight + 32),
+                     topObstruction: focusedBuilding == nil ? 0 : topBarBottom,
                      focusedBuilding: focusedBuilding, focusSerial: focusSerial,
                      userCoordinate: userLocation.coordinate,
                      userHeadingDegrees: userLocation.headingDegrees,
@@ -133,15 +200,21 @@ struct HomeView: View {
                      lostPins: lostPins, lostFocusID: store.lostPinID,
                      lostFocusSerial: store.lostFocusSerial,
                      quests: quests, shuttle: shuttle,
+                     treasures: nearbyTreasures,
+                     onTreasureSelect: { id in arLandmark = Landmark.all.first { $0.id == id } },
                      selectedQuestID: selectedMapQuest?.id, zoomRequest: zoomRequest,
+                     amenityGroups: browsingAmenities ? CampusAmenities.mapGroups(kind: amenityKind) : [],
+                     onSelectAmenityBuilding: { building in focus(on: building, preserveFilter: true) },
                      onQuestSelect: { id in
                          searchFocused = false
                          focusedBuilding = nil; selectedLostPinID = nil; store.closeSheet()
                          selectedMapQuest = store.quests.first { $0.id == id }
                      }, onQuestGroupSelect: { ids in
                          selectedQuestGroup = .init(id: ids.joined(separator: "-"), quests: store.quests.filter { ids.contains($0.id) })
-                     }, onQuestDeselect: {
-                         selectedMapQuest = nil
+                     }, onDeselect: {
+                         clearMapSelection()
+                     }, onSelectBuilding: { building in
+                         focus(on: building, preserveFilter: true)
                      }, onSelect: { id in
                          searchFocused = false
                          selectedMapQuest = nil
@@ -155,6 +228,7 @@ struct HomeView: View {
                          store.closeSheet()
                          selectedLostPinID = id
                      })
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { mapFrame = $0 }
             .ignoresSafeArea(edges: .top)
     }
 
@@ -164,14 +238,14 @@ struct HomeView: View {
             MapQuestPreview(quest: quest, onClose: { selectedMapQuest = nil }).padding(12)
         } else if let building = focusedBuilding {
             buildingCard(building)
+        } else if browsingAmenities {
+            amenityBrowser
         } else if let id = selectedLostPinID, let pin = lf.pins.first(where: { $0.id == id }) {
             lostPinCard(pin)
         } else if store.open, let place = Place.byID[store.sel], place.type == .stop {
             HomePlaceCard(place: place, detent: $placeSheet)
         } else if store.open { // 식당은 날짜별 아침·점심·저녁 식단 시트, 거점은 보관 물품 시트
             SheetView(detent: $placeSheet)
-        } else if store.homeFilter == .all && !store.lostMapOnly {
-            QuestBottomSheet(quests: quests)
         }
     }
 
@@ -183,18 +257,11 @@ struct HomeView: View {
     /// Standard map-app locate button. GPS is displayed continuously, but camera only
     /// recenters on explicit request: panning/searching a building remains user-controlled.
     private var myLocationButton: some View {
-        VStack(alignment: .trailing, spacing: 5) {
-            VStack(spacing: 0) {
-                Button { zoomRequest += 1 } label: { Image(systemName: "plus").frame(width: 44, height: 44) }
-                    .accessibilityLabel("지도 확대")
-                Divider().frame(width: 28)
-                Button { zoomRequest -= 1 } label: { Image(systemName: "minus").frame(width: 44, height: 44) }
-                    .accessibilityLabel("지도 축소")
-            }
-            .font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.cjTealText)
-            .background(.white, in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
-            .padding(.bottom, 5)
+        let clearHeight = mapFrame.height - max(0, topBarBottom - mapFrame.minY) - bottomHeight
+        let compact = mapFrame.height > 0 && clearHeight < 210
+        let controlsLayout = compact ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .trailing, spacing: 10))
+        let zoomLayout = compact ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        return VStack(alignment: .trailing, spacing: 5) {
             if userLocation.approximateLocation && userLocation.coordinate != nil {
                 Text("대략적인 위치")
                     .font(.caption2.weight(.semibold))
@@ -202,18 +269,31 @@ struct HomeView: View {
                     .padding(.horizontal, 9).padding(.vertical, 5)
                     .background(.white, in: Capsule())
             }
-            Button(action: focusMyLocation) {
-                Image(systemName: userLocation.coordinate == nil ? "location" : "location.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Color(hex: 0x287AF0))
-                    .frame(width: 52, height: 52)
-                    .background(.white, in: Circle())
-                    .overlay(Circle().stroke(Color(hex: 0xDDE7E8), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.20), radius: 7, y: 2)
+            controlsLayout {
+                zoomLayout {
+                    Button { zoomRequest += 1 } label: { Image(systemName: "plus").frame(width: 44, height: 44) }
+                        .accessibilityLabel("지도 확대")
+                    if compact { Divider().frame(height: 28) }
+                    else { Divider().frame(width: 28) }
+                    Button { zoomRequest -= 1 } label: { Image(systemName: "minus").frame(width: 44, height: 44) }
+                        .accessibilityLabel("지도 축소")
+                }
+                .font(.system(size: 17, weight: .semibold)).foregroundStyle(Color.cjTealText)
+                .background(.white, in: RoundedRectangle(cornerRadius: 12))
+                .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+                Button(action: focusMyLocation) {
+                    Image(systemName: userLocation.coordinate == nil ? "location" : "location.fill")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Color(hex: 0x287AF0))
+                        .frame(width: 52, height: 52)
+                        .background(.white, in: Circle())
+                        .overlay(Circle().stroke(Color(hex: 0xDDE7E8), lineWidth: 1))
+                        .shadow(color: .black.opacity(0.20), radius: 7, y: 2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("내 위치로 이동")
+                .accessibilityHint("현재 위치가 확인되면 지도의 중심이 내 위치로 이동합니다")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("내 위치로 이동")
-            .accessibilityHint("현재 위치가 확인되면 지도의 중심이 내 위치로 이동합니다")
         }
     }
 
@@ -246,6 +326,13 @@ struct HomeView: View {
                 .padding(.vertical, 4).padding(.leading, 4).padding(.trailing, 12)
                 .background(Color.cjSurface.opacity(0.95), in: RoundedRectangle(cornerRadius: 14))
                 Spacer()
+                Button { showDex = true } label: {
+                    Label("\(landmarks.ids.count)/\(Landmark.all.count)", systemImage: "shippingbox.fill")
+                        .font(.subheadline.weight(.bold)).foregroundStyle(Color.cjTealText)
+                        .padding(.horizontal, 12).frame(height: 42)
+                        .background(Color.cjSurface.opacity(0.95), in: RoundedRectangle(cornerRadius: 14))
+                }
+                .accessibilityLabel("보물 도감, \(Landmark.all.count)개 중 \(landmarks.ids.count)개 발견")
                 Button {
                     searchFocused = false
                     buildingDirectionsRequest = .init()
@@ -261,7 +348,7 @@ struct HomeView: View {
 
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.primary)
-                TextField("건물·퀘스트·분실물을 검색하세요", text: $query)
+                TextField("건물·카페·편의점·약국 검색", text: $query)
                     .submitLabel(.search)
                     .focused($searchFocused)
                     .onSubmit(search)
@@ -285,20 +372,17 @@ struct HomeView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     chip("전체", symbol: "square.grid.2x2.fill", filter: .all)
-                    chip("퀘스트", symbol: "bolt.fill", filter: .quests)
-                    Button {
-                        store.lostMapOnly = true
-                        store.homeFilter = .all
-                        store.closeSheet()
-                        selectedLostPinID = nil
-                    } label: {
-                        Label("분실물", systemImage: "shippingbox.fill")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(store.lostMapOnly ? Color.white : Color.primary)
-                            .padding(.horizontal, 16).frame(height: 38)
-                            .background(store.lostMapOnly ? Color.cjTeal : Color.cjSurface, in: Capsule())
-                    }
                     chip("식당", symbol: "fork.knife", filter: .food)
+                    Button {
+                        browsingAmenities.toggle(); amenityKind = nil
+                        focusedBuilding = nil; focusedAmenity = nil; query = ""; searchFocused = false
+                        store.closeSheet(); store.lostMapOnly = false; store.homeFilter = .all
+                    } label: {
+                        Label("편의시설", systemImage: "basket.fill").font(.subheadline.weight(.medium))
+                            .padding(.horizontal, 16).frame(minHeight: 44)
+                            .foregroundStyle(browsingAmenities ? Color.white : .primary)
+                            .background(browsingAmenities ? Color.cjTeal : Color.cjSurface, in: Capsule()).shadow(radius: 3, y: 2)
+                    }.accessibilityIdentifier("map.amenities")
                     chip("셔틀", symbol: "bus.fill", filter: .shuttle)
                 }
                 .padding(.vertical, 4)
@@ -308,8 +392,9 @@ struct HomeView: View {
     }
 
     private func chip(_ title: String, symbol: String, filter: Store.HomeFilter) -> some View {
-        let on = !store.lostMapOnly && store.homeFilter == filter
+        let on = !browsingAmenities && !store.lostMapOnly && store.homeFilter == filter
         return Button {
+            browsingAmenities = false; amenityKind = nil; focusedAmenity = nil
             store.lostMapOnly = false
             selectedLostPinID = nil
             store.homeFilter = filter
@@ -319,7 +404,7 @@ struct HomeView: View {
             Label(title, systemImage: symbol)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(on ? Color.white : Color.primary)
-                .padding(.horizontal, 16).frame(height: 38)
+                .padding(.horizontal, 16).frame(minHeight: 44)
                 .background(on ? Color.cjTeal : Color.cjSurface, in: Capsule()).shadow(radius: 4, y: 2)
         }
     }
@@ -339,18 +424,18 @@ struct HomeView: View {
     private var searchResultsPanel: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("건물·장소 검색 결과 \(searchResults.count)개")
+                Text("검색 결과 \(searchResults.count + amenityResults.count)개")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(SearchResultColors.secondary)
                 Spacer()
-                Text("결과 선택 시 지도 이동")
+                Text("시설·건물 상세 보기")
                     .font(.caption2)
                     .foregroundStyle(SearchResultColors.secondary)
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
 
             Rectangle().fill(SearchResultColors.separator).frame(height: 1)
-            if searchResults.isEmpty {
+            if searchResults.isEmpty && amenityResults.isEmpty {
                 Text(CampusBuildingCatalog.all.isEmpty ? "건물 데이터를 불러오지 못했어요" : "일치하는 건물이나 장소가 없어요")
                     .font(.subheadline)
                     .foregroundStyle(SearchResultColors.secondary)
@@ -358,6 +443,15 @@ struct HomeView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
+                        if !amenityResults.isEmpty {
+                            searchSectionTitle("시설", count: amenityResults.count)
+                            ForEach(amenityResults) { amenity in
+                                Button { openAmenity(amenity) } label: { CampusAmenityRow(amenity: amenity, showBuilding: true) }
+                                    .buttonStyle(.plain).accessibilityIdentifier("amenity-result-\(amenity.id)")
+                                Divider().padding(.leading, 66)
+                            }
+                        }
+                        if !searchResults.isEmpty { searchSectionTitle("건물", count: searchResults.count) }
                         ForEach(searchResults) { building in
                             Button { focus(on: building) } label: {
                                 HStack(spacing: 10) {
@@ -380,70 +474,148 @@ struct HomeView: View {
                                 .padding(.horizontal, 14).padding(.vertical, 10)
                                 .contentShape(Rectangle())
                             }
+                            .accessibilityIdentifier("building-result-\(building.id)")
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(building.displayTitle), 지도에서 보기")
+                            .accessibilityLabel("\(building.displayTitle), 건물 정보 보기")
                             Rectangle().fill(SearchResultColors.separator)
                                 .frame(height: 1)
                                 .padding(.leading, 48)
                         }
                     }
                 }
-                .frame(maxHeight: 320)
+                .frame(height: min(320, CGFloat(amenityResults.count) * 100 + CGFloat(searchResults.count) * 66 + CGFloat((amenityResults.isEmpty ? 0 : 1) + (searchResults.isEmpty ? 0 : 1)) * 38))
                 .scrollDismissesKeyboard(.interactively)
             }
         }
         .background(SearchResultColors.background, in: RoundedRectangle(cornerRadius: 14))
+        .environment(\.colorScheme, .light)
         .shadow(radius: 5, y: 3)
     }
 
-    private func focus(on building: CampusBuilding) {
-        searchFocused = false
-        store.filter = nil
-        store.homeFilter = .all
-        store.closeSheet()
+    private func searchSectionTitle(_ name: String, count: Int) -> some View {
+        HStack { Text(name).font(.caption.weight(.bold)); Text("\(count)").font(.caption); Spacer() }
+            .foregroundStyle(SearchResultColors.secondary).padding(.horizontal, 14).padding(.vertical, 9)
+            .background(Color(hex: 0xf5f8f6))
+    }
+
+    private func openAmenity(_ amenity: CampusAmenity) {
+        focus(on: amenity.building, preserveFilter: true)
+        focusedAmenity = amenity
+        buildingAmenityKind = amenity.kind
+        exploredBuilding = amenity.building
+    }
+
+    private var amenityBrowser: some View {
+        SwipeSheet(detent: $placeSheet) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("캠퍼스 편의시설").font(.headline)
+                    Text("건물과 층까지 한눈에").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button { browsingAmenities = false } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
+                    .accessibilityLabel("편의시설 목록 닫기")
+            }
+        } content: {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    amenityFilter(nil)
+                    ForEach(CampusAmenityKind.everyday, id: \.self) { amenityFilter($0) }
+                }
+            }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(browsedAmenities) { amenity in
+                        Button { openAmenity(amenity) } label: { CampusAmenityRow(amenity: amenity, showBuilding: true) }
+                            .buttonStyle(.plain).accessibilityIdentifier("amenity-browse-\(amenity.id)")
+                        Divider().padding(.leading, 66)
+                    }
+                }
+            }.frame(height: placeSheet == .expanded ? 380 : 190)
+            Text("\(browsedAmenities.count)곳 · 지도 표시는 시설이 있는 건물 위치예요").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func amenityFilter(_ item: CampusAmenityKind?) -> some View {
+        Button { amenityKind = item } label: {
+            Text(item?.title ?? "전체").font(.subheadline.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 44)
+                .foregroundStyle(amenityKind == item ? Color.white : .primary)
+                .background(amenityKind == item ? BuildingDesign.green : Color.cjInset, in: Capsule())
+        }.buttonStyle(.plain).accessibilityIdentifier("map-amenity-filter.\(item?.rawValue ?? "all")")
+    }
+
+    private func clearMapSelection() {
+        selectedMapQuest = nil
+        focusedBuilding = nil
+        focusedAmenity = nil
         selectedLostPinID = nil
-        store.lostMapOnly = false
+        store.closeSheet()
+    }
+
+    private func focus(on building: CampusBuilding, preserveFilter: Bool = false) {
+        openVisitTasks = false
+        searchFocused = false
+        clearMapSelection()
+        selectedQuestGroup = nil
+        pendingUserFocus = false
+        if !preserveFilter {
+            store.filter = nil
+            store.homeFilter = .all
+            store.lostMapOnly = false
+        }
+        placeSheet = .normal
         focusedBuilding = building
+        focusedAmenity = nil
+        buildingAmenityKind = browsingAmenities ? amenityKind : nil
         focusSerial += 1  // Repeat taps on the same building still recenter the camera.
         query = ""        // Close results so the map location is clearly visible.
     }
 
+    private func openPendingVisit() {
+        guard let id = UserDefaults.standard.string(forKey: CampusVisitNotifications.pendingKey),
+              let building = CampusBuildingCatalog.all.first(where: { $0.id == id }) else { return }
+        UserDefaults.standard.removeObject(forKey: CampusVisitNotifications.pendingKey)
+        store.tab = .home; store.showDining = false
+        focus(on: building, preserveFilter: true)
+        exploredBuilding = building
+        openVisitTasks = true
+    }
+
     private func buildingCard(_ building: CampusBuilding) -> some View {
         SwipeSheet(detent: $placeSheet) {
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "building.2.crop.circle.fill")
-                    .font(.title2).foregroundStyle(Color.cjTeal)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(building.name).font(.headline)
-                    Text(building.buildingNumberLabel).font(.subheadline).foregroundStyle(Color.cjSub)
-                    if building.source == "openstreetmap" {
-                        Link("지도 좌표 © OpenStreetMap contributors", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
-                            .font(.caption2).foregroundStyle(Color.cjSub)
-                    }
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(building.buildingNumberLabel).font(.caption.weight(.bold)).foregroundStyle(BuildingDesign.green)
+                    Text(building.name).font(.headline).accessibilityAddTraits(.isHeader)
+                    if let english = building.details?.englishName { Text(english).font(.caption).foregroundStyle(Color.cjSub) }
                 }
                 Spacer()
                 Button { focusedBuilding = nil } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.cjSub)
+                    Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(Color.cjSub)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .accessibilityLabel("건물 위치 닫기")
+                .buttonStyle(.plain).accessibilityLabel("건물 상세정보 닫기")
+                .accessibilityIdentifier("close-building-details")
             }
         } content: {
-            HStack(spacing: 8) {
+            BuildingAmenityBadges(building: building) { kind in buildingAmenityKind = kind; exploredBuilding = building }
+            HStack(spacing: 10) {
+                Button { exploredBuilding = building } label: {
+                    Label("건물 상세", systemImage: "square.3.layers.3d")
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(Color.cjTeal, in: RoundedRectangle(cornerRadius: 12))
+                        .foregroundStyle(.white)
+                }
+                .accessibilityIdentifier("expand-building-details")
                 if let url = building.directionsURL {
                     DirectionsButton(destination: url, name: building.name) {
-                        Label("길찾기", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(Color.cjTeal.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                        Label("길찾기", systemImage: "arrow.triangle.turn.up.right.diamond")
+                            .frame(minWidth: 90, minHeight: 48)
+                            .background(Color.cjInset, in: RoundedRectangle(cornerRadius: 12))
                     }
                 }
-                Button { buildingDirectionsRequest = .init(destination: building) } label: {
-                    Text("건물 간 길찾기")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Color.cjTeal.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                }
             }
+            .font(.subheadline.weight(.semibold))
         }
     }
 
@@ -476,7 +648,11 @@ struct HomeView: View {
         searchFocused = false
         guard !q.isEmpty else { return }
         let buildings = searchResults
-        if buildings.count == 1, let onlyBuilding = buildings.first {
+        if amenityResults.count == 1, buildings.isEmpty, let amenity = amenityResults.first {
+            openAmenity(amenity)
+        } else if !amenityResults.isEmpty {
+            return
+        } else if buildings.count == 1, let onlyBuilding = buildings.first {
             focus(on: onlyBuilding)
         } else if !buildings.isEmpty {
             // Never arbitrarily discard other matches or jump to only the first one.

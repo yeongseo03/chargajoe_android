@@ -41,7 +41,7 @@ public class MapFeaturesTest {
         assertTrue(number(catalog,"70").getJSONObject("details").getJSONArray("notices").length()>0);assertFalse(number(catalog,"901").getString("name").contains("대학원"));
     }
     @Test public void originalIdentitiesAndCoordinatesDoNotDriftDuringEnrichment() throws Exception {
-        JSONArray old=new JSONArray(new String(Files.readAllBytes(Paths.get("../upstream/ios/Chajajwo/Resources/campus_buildings.json")),StandardCharsets.UTF_8));BuildingCatalog catalog=catalog();
+        JSONArray old=new JSONArray(new String(Files.readAllBytes(Paths.get("../upstream/ios/Chajajwo/Core/Resources/campus_buildings.json")),StandardCharsets.UTF_8));BuildingCatalog catalog=catalog();
         assertEquals(old.length(),catalog.rows.length());
         for(int i=0;i<old.length();i++){JSONObject before=old.getJSONObject(i),after=catalog.find(before.getString("id"));assertNotNull(after);assertEquals(before.getDouble("latitude"),after.getDouble("latitude"),0);assertEquals(before.getDouble("longitude"),after.getDouble("longitude"),0);}
     }
