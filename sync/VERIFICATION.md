@@ -49,11 +49,12 @@ Source visual evidence: iOS Actions run 45942942011 / artifact 15174540756
 building, facility, cafe and campus-planner product files are unchanged between
 that head and the current source. Those native originals were compared with
 Android renders; matched media, header hierarchy, chips, menu/detail actions and
-local planner states were reviewed. Cloud Android build run 46056008698 passed for candidate 61c18bd. The native
-cloud device run and current-head iOS capture are pending. The initial iOS
-reference run 46056008577 failed at Swift compilation; the reference-only job
-now regenerates the project using upstream project.yml and preserves its full
-compiler log. No iOS repository changes are made.
+local planner states were reviewed. Cloud Android builds 46056008698 (61c18bd) and 46056664680 (c87dec2) passed. The native
+cloud device run and current-head iOS capture are pending. iOS reference runs 46056008577 and 46056666028 fail at upstream
+LandmarkAR.swift:420 with an ambiguous-expression compiler error. Regenerating
+from upstream project.yml confirms this is not a stale project. The disposable
+reference job now adds explicit closure/anchor type annotations only, preserving
+view/assets/runtime logic, and retains its full compiler log. No iOS repository changes are made.
 Evidence: `screenshots/2026-11-28-parity/` and `../design-qa.md`.
 
 Final local captures include authenticated native basemap tiles, overlays and

@@ -1,6 +1,5 @@
 {
   "ios_commit": "b7cb1f4602893fdeb042783a6aa705349dfa3e93",
-  "android_candidate": "61c18bd",
   "unit_tests": 58,
   "unit_failures": 0,
   "lint_errors": 0,
@@ -21,5 +20,11 @@
     "No production account/email/quest/financial writes",
     "Android system type, OS permission UI and icons differ from iOS"
   ],
-  "native_basemap_tiles": "present in final captures"
+  "native_basemap_tiles": "present in final captures",
+  "android_candidate_base": "61c18bd",
+  "final_artifacts": {
+    "debug_apk_sha256": "1c1b243a669573ba50a3cad9d96807928ae2e2e87e96d83d8b3ef5d340d33a8e",
+    "unsigned_aab_sha256": "29f6fda262f3ec2de7edbf05650b24511ac97ba15982ee64d7792181eaffaf57"
+  },
+  "final_ar_sound_icon": "validated at both font sizes; toggle state restored"
 }

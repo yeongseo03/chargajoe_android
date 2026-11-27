@@ -28,6 +28,16 @@ jobs:
           assert text.count(anchor) == 1, "Upstream preview entry changed; review before capturing"
           extra = "\n".join('            if ProcessInfo.processInfo.arguments.contains("-preview-tab-' + tab + '") { store.tab = .' + tab + ' }' for tab in ["home", "quests", "dining", "lostFound", "community", "me"])
           p.write_text(text.replace(anchor, anchor + "\n" + extra))
+          # Type annotations only, in this disposable visual-reference checkout.
+          # Current upstream's AR delegate is ambiguous to the runner's compiler;
+          # this does not alter views, assets or runtime logic and is never pushed upstream.
+          ar = Path("ios-reference/ios/Chajajwo/LandmarkAR.swift")
+          value = ar.read_text()
+          delegate = 'DispatchQueue.main.async { [self] in'
+          assert value.count(delegate) == 1, "Review changed upstream AR delegate"
+          value = value.replace(delegate, 'DispatchQueue.main.async { [self] () -> Void in')
+          value = value.replace('let anchor = AnchorEntity(anchor: imageAnchor)', 'let anchor: AnchorEntity = AnchorEntity(anchor: imageAnchor)')
+          ar.write_text(value)
           PY
       - name: Generate the source project using upstream's build specification
         working-directory: ios-reference
