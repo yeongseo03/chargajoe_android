@@ -81,7 +81,6 @@ public final class MainActivity extends UiActivity {
     @Override protected void onNewIntent(android.content.Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent.getData()!=null)authCallback(intent.getData().toString());else handlePublicIntent();}
     void handlePublicIntent(){
         String foodId=getIntent().getStringExtra("food");if(foodId!=null&&home!=null){getIntent().removeExtra("food");AppData.Place place=dining.place(foodId);if(place!=null){showTab("home");home.showFood(place);}}
-        String visit=getIntent().getStringExtra("visit_building");if(visit!=null&&home!=null){getIntent().removeExtra("visit_building");JSONObject building=campus.catalog.find(visit);if(building!=null){showTab("home");home.selectBuilding(building,true);startActivity(new android.content.Intent(this,BuildingActivity.class).putExtra("building",visit).putExtra("tasks",true));}}
     }
     void authCallback(String value){
         preview=false;authPending=true;dismissDialogs();LinearLayout loading=page();note(loading,"인증 응답을 확인하고 있어요…");if(home!=null)home.stop();setScreen(loading);
@@ -94,7 +93,7 @@ public final class MainActivity extends UiActivity {
         if(home!=null)home.stop();
         tab=next;if(next.equals("me"))drawMe();
         for(Map.Entry<String,View> p:pages.entrySet())p.getValue().setVisibility(p.getKey().equals(next)?View.VISIBLE:View.GONE);
-        for(Map.Entry<String,Button> p:tabs.entrySet()){boolean selected=p.getKey().equals(next);p.getValue().setTextColor(selected?TEAL:SUB);p.getValue().setSelected(selected);p.getValue().getCompoundDrawables()[1].setTint(selected?TEAL:SUB);}
+        for(Map.Entry<String,Button> p:tabs.entrySet()){boolean selected=p.getKey().equals(next);int color=selected?(next.equals("dining")?DiningScreen.ACCENT:TEAL):SUB;p.getValue().setTextColor(color);p.getValue().setSelected(selected);p.getValue().getCompoundDrawables()[1].setTint(color);}
         View shown=pages.get(next);shown.setAlpha(.5f);shown.animate().alpha(1).setDuration(140).start();
         if(next.equals("home"))home.start();
         if(next.equals("lostFound"))lostFound.refresh(false);

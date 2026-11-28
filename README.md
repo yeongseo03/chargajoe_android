@@ -1,14 +1,14 @@
 # 찾아줘 Android
 
-[최신 iOS main](https://github.com/myunlee133-beep/charg_a_joe_app)의 공개 앱을 네이티브 Java Android로 이식합니다. 이번 기준은 `b7cb1f4602893fdeb042783a6aa705349dfa3e93`이며, 검증 완료 리비전은 `sync/applied.json`에 기록합니다.
+[최신 iOS main](https://github.com/myunlee133-beep/charg_a_joe_app)의 공개 앱을 네이티브 Java Android로 이식합니다. 이번 기준은 `b7cb1f4602893fdeb042783a6aa705349dfa3e93`이며, 검증 완료 리비전은 `sync/applied.json`에 기록합니다. 2026-11-29 사용자 피드백에 따른 건물 화면·기능 제외 사항은 iOS와 별도로 유지합니다.
 
 ## 현재 앱
 
 - **홈·식당 두 탭과 공개 진입**: 최신 iOS의 식당·셔틀 전용 구성을 따릅니다. 이전 계정 우선·다섯 탭 구성을 대체합니다. 기존 계정과 개인 활동 데이터·인증 코드는 보존합니다.
 - **지도**: 전체·식당·편의시설·셔틀, 건물/시설 검색, 내 위치·방향, 확대·축소, 단계별 장소 시트. CU처럼 짧은 브랜드가 무관한 영문 건물명에 걸리지 않습니다.
-- **건물**: 251개 건물, 층별 시설 646건, 공식 사진·층·호실·연구실·지도교수·연구분야, 시설 운영시간·연락처·품목·공식 출처. 건물 허브의 홈·시설정보·식당/카페·이용안내와 검색/뒤로가기 상태를 유지합니다.
+- **건물**: 251개 건물, 층별 시설 646건, 공식 사진·층·호실·연구실·지도교수·연구분야, 시설 운영시간·연락처·품목·공식 출처. 건물을 누르면 사진이 있는 화면이 바로 열리며, 시설정보(기본) → 식당·카페·편의시설 → 이용 안내의 세 탭으로 구성합니다. 편의점·약국·은행/ATM을 두 번째 탭에서 볼 수 있고 검색/뒤로가기 상태를 유지합니다.
 - **식당·카페**: 같은 식단 URL과 오프라인 번들, 날짜·끼니·가격·운영 중·즐겨찾기 필터. 교내 카페 7곳의 메뉴/사진/설명/출처를 원본과 연결합니다. 공개되지 않은 가격·혼잡도·좌석은 만들어 표시하지 않습니다.
-- **시간표·방문 일정**: 기기에 저장하는 수업·할 일·건물 즐겨찾기, 시간 겹침 검사, 주간 시간표, 서울 시간 기준 30분 이상 공강과 공개 운영시간의 교집합, 700m 이내 공간 추천, 다음 수업 동선. 방문 알림은 완료·수정·삭제 시 취소하고 재부팅 후 복원합니다. 알림과 정확한 알람은 Android 권한을 따릅니다.
+- **시간표·건물 즐겨찾기**: 기기에 저장하는 수업과 건물 즐겨찾기, 시간 겹침 검사, 주간 시간표와 다음 수업 동선을 유지합니다. 할 일·방문 알림·다가오는 할 일·공간/방문 시간 추천은 사용자 요청으로 제거했습니다. 업데이트 후 첫 실행에서 기존 방문 알림을 취소합니다.
 - **보물 찾기**: 원본 보물 9종, 50m 안에서만 나타나는 지도 여우, 단서·등급 필터·미발견 실루엣, 보물 열기와 기기 내 수집 기록. 지원 기기에서는 ARCore 카메라와 실제 공간 앵커를 사용하고, 미지원 기기는 iOS와 같은 그라데이션/상자 화면을 사용합니다. 현재 iOS의 대상 사진 그룹은 비어 있으므로 두 플랫폼 모두 사진 인식 전용 단계는 활성화하지 않습니다.
 - **셔틀**: 교내순환 41946만 사용합니다. 정류장과 실제로 변화가 확인된 차량을 표시하고 3분 정차 시 숨깁니다. 노선 선과 임의 이동은 만들지 않습니다. 기존 Android 요청에 따른 누락/오류 보호, 중복/역순 응답 거절, 20초 원본 관측 만료는 유지합니다. 운행사 노선도 좌표 기반 추정치이며 GPS·도착예정시간이 아닙니다.
 - **길찾기**: 건물·식당·시설·정류장 및 다음 수업 경로를 앱 안의 공식 카카오 지도 웹 화면으로 연결합니다. 출발/도착 교환과 도보/대중교통/자동차를 지원하며 외부 앱·스토어·유사 도메인을 차단합니다. 전화는 `ACTION_DIAL`만 엽니다.
@@ -20,7 +20,7 @@
 | ChajajwoApp / HomeView / KakaoMapView | MainActivity / HomeMap |
 | CampusBuildings / PlaceDirectory / CampusAmenities | BuildingCatalog / PlaceDirectory |
 | BuildingHub / Explorer / Services / CafeViews | BuildingActivity / AssetImages / FlowRow |
-| CampusPlanner / Store / Views | CampusPlanner / PlannerActivity / VisitReminderReceiver / ScheduleMap |
+| CampusPlanner / Store / Views | CampusPlanner / PlannerActivity / ScheduleMap (시간표만 유지) |
 | Landmarks / LandmarkAR | TreasureStore / TreasureActivity / ArTreasureCamera |
 | CircularShuttle / Service | CircularTracker / ShuttleState / ShuttleFeed |
 | DiningView / DirectionsView | DiningScreen / DirectionsActivity / DirectionsPlannerActivity |

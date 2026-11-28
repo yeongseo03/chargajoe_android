@@ -15,6 +15,7 @@ public final class ChajajwoApplication extends Application {
     synchronized AppData dining(){if(dining==null)dining=new AppData(this);return dining;}
     @Override public void onCreate() {
         super.onCreate();
+        RetiredVisitReminders.clear(this);
         if (!BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) KakaoMapSdk.init(this, BuildConfig.KAKAO_NATIVE_KEY);
     }
 }

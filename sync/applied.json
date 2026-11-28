@@ -15,8 +15,32 @@
     "buildings": "app/src/main/java/org/chargajoe/chajajwo/BuildingActivity.java",
     "amenities": "app/src/main/java/org/chargajoe/chajajwo/PlaceDirectory.java",
     "campusPlanner": "app/src/main/java/org/chargajoe/chajajwo/PlannerActivity.java",
-    "visitReminders": "app/src/main/java/org/chargajoe/chajajwo/VisitReminderReceiver.java",
     "treasures": "app/src/main/java/org/chargajoe/chajajwo/TreasureActivity.java",
-    "arCamera": "app/src/main/java/org/chargajoe/chajajwo/ArTreasureCamera.java"
+    "arCamera": "app/src/main/java/org/chargajoe/chajajwo/ArTreasureCamera.java",
+    "retiredVisitReminders": "app/src/main/java/org/chargajoe/chajajwo/RetiredVisitReminders.java"
+  },
+  "android_overrides": {
+    "2026-11-29": {
+      "building_entry": "direct-photo-hub",
+      "building_tabs": [
+        "시설정보",
+        "식당·카페·편의시설",
+        "이용 안내"
+      ],
+      "removed": [
+        "tasks",
+        "visit-reminders",
+        "upcoming-tasks",
+        "space-recommendations",
+        "visit-time-recommendations"
+      ],
+      "preserved": [
+        "timetable",
+        "building-favorites",
+        "directions",
+        "indoor-directory"
+      ],
+      "reason": "Explicit user feedback after installing the Android APK"
+    }
   }
 }

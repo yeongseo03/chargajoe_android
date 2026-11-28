@@ -1,5 +1,11 @@
 # iOS main → Android
 
+The 2026-11-29 user feedback is an explicit Android override: no task/reminder,
+upcoming-task, space-recommendation or visit-time-recommendation UI. Building taps
+open the photo hub directly. Its tabs are 시설정보 (default), 식당·카페·편의시설,
+이용 안내. Preserve this override during future syncs; see AGENTS.md and the latest
+VERIFICATION.md entry. Keep existing timetable/favorites and retire old alarms.
+
 The explicit 2026-11-28 request targets current iOS main, including its public
 home/dining two-tab presentation, building/amenity/cafe surfaces, local planner
 and nine treasures. That request replaces historical account-first/five-tab

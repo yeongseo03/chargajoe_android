@@ -1,5 +1,32 @@
 # Android follows iOS main
 
+## Explicit dining-screen feedback (2026-11-29)
+
+The user selected the first menu-comparison concept: white grouped lists,
+compact date/meal controls, aligned prices and two-menu previews that open the
+complete menu. Preserve search, account-scoped favorites, price/open filters,
+cafe access and map/directions. Use a darker orange for accessible selected text.
+In the dining tab (including its menu search and detail), suppress menus for
+버거운버거, 220동식당 and 공대간이식당; keep their location/hours available.
+For 두레미담 expose only 셀프코너, excluding the incorrectly classified priced
+주문식 rows in the legacy feed. DiningMenuPolicy owns this presentation rule.
+Do not remove the shared catalog or change other map/building surfaces.
+
+## Explicit building-screen feedback (2026-11-29)
+
+The user's latest feedback overrides the corresponding iOS planner/building UI.
+Remove tasks, visit notifications, upcoming-task previews, space recommendations
+and visit-time recommendations. Cancel legacy alarms/notifications on upgrade;
+preserve timetable classes and building favorites. Do not reintroduce these
+removed features during iOS synchronization.
+
+Building taps and building search results open the photo hub directly, with no
+intermediate compact card or "건물 상세" button. The hub has three tabs in this
+order: 시설정보 (default), 식당·카페·편의시설, 이용 안내. The second tab includes
+convenience stores, pharmacies and banks/ATMs alongside restaurants and cafes.
+Keep timetable editing, normal directions, indoor directory and factual operating
+information. This is an Android-only product change; do not edit the iOS repository.
+
 ## Current explicit 1:1 request (2026-11-28)
 
 The user requested a complete port of latest iOS main into Android and pushing

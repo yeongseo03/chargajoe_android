@@ -85,10 +85,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
         FrameLayout.LayoutParams zp=new FrameLayout.LayoutParams(a.dp(44),-2,Gravity.RIGHT|Gravity.BOTTOM);zp.setMargins(0,0,a.dp(16),a.dp(170));view.addView(zoomControls,zp);
         View.OnLayoutChangeListener layout=(v,left,upper,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->{
             if(left==oldLeft&&upper==oldTop&&right==oldRight&&bottom==oldBottom)return;
-            if(selectedKind.equals("building")){
-                FrameLayout.LayoutParams p=(FrameLayout.LayoutParams)sheet.getLayoutParams();int height=buildingSheetHeight();
-                if(p.height!=height){p.height=height;sheet.setLayoutParams(p);}view.post(this::positionControls);
-            }
+            view.post(this::positionControls);
         };view.addOnLayoutChangeListener(layout);top.addOnLayoutChangeListener(layout);
         // A card can change height without changing either the root or header bounds.
         // Reconcile after its real layout, not only the post made before that layout.
@@ -245,7 +242,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
     }
     void refreshTreasures(){if(treasureLayer==null)return;Set<String> ids=new HashSet<>();for(JSONObject t:treasures.nearby(location)){String id=t.optString("id");ids.add(id);if(!foxes.containsKey(id))foxes.put(id,treasureLayer.addLabel(LabelOptions.from("treasure:"+id,LatLng.from(t.optDouble("latitude"),t.optDouble("longitude"))).setStyles(LabelStyle.from(foxIcon()).setApplyDpScale(false).setAnchorPoint(.5f,.9f)).setRank(600).setTag("treasure:"+id).setClickable(true)));}for(String id:new ArrayList<>(foxes.keySet()))if(!ids.contains(id))foxes.remove(id).remove();}
     void openDex(){Intent intent=new Intent(a,TreasureActivity.class);if(location!=null){intent.putExtra("latitude",location.getLatitude());intent.putExtra("longitude",location.getLongitude());}a.startActivity(intent);}
-    void openAmenity(PlaceDirectory.Amenity item){selectBuilding(item.building,true);BuildingActivity.open(a,item.building,item.kind(),item.id());}
+    void openAmenity(PlaceDirectory.Amenity item){focusBuilding(item.building,true);BuildingActivity.open(a,item.building,item.kind(),item.id());}
     Bitmap amenityIcon(String kind,int count,String caption){String key="amenity:"+kind+":"+count+":"+caption;Bitmap cached=icons.get(key);if(cached!=null)return cached;Paint p=new Paint(3);p.setTextSize(a.dp(12));p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));String label=caption;while(p.measureText(label)>a.dp(140)&&label.length()>1)label=label.substring(0,label.length()-1);int width=a.dp(caption.isEmpty()?50:59)+(int)(caption.isEmpty()?0:p.measureText(label)),height=a.dp(50);Bitmap image=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(image);p.setColor(UiActivity.WHITE);c.drawRoundRect(a.dp(5),a.dp(5),width-a.dp(5),height-a.dp(5),a.dp(20),a.dp(20),p);p.setColor(AmenityStyle.color(kind));c.drawCircle(a.dp(25),a.dp(25),a.dp(17),p);drawIcon(c,AmenityStyle.icon(kind),UiActivity.WHITE,a.dp(16),a.dp(16),a.dp(18));if(!label.isEmpty()){p.setColor(UiActivity.INK);c.drawText(label,a.dp(48),a.dp(29),p);}if(count>1){p.setColor(UiActivity.WHITE);c.drawCircle(a.dp(41),a.dp(10),a.dp(9),p);p.setColor(AmenityStyle.color(kind));p.setTextAlign(Paint.Align.CENTER);p.setTextSize(a.dp(10));c.drawText(String.valueOf(count),a.dp(41),a.dp(13.5f),p);}icons.put(key,image);return image;}
 
     Bitmap foxIcon(){Bitmap cached=icons.get("treasure-fox");if(cached!=null)return cached;Bitmap image=Bitmap.createBitmap(a.dp(64),a.dp(76),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(image);Bitmap art=AssetImages.bitmap(a,"ARFox",a.dp(80));if(art!=null)c.drawBitmap(art,null,new RectF(a.dp(5),0,a.dp(59),a.dp(63)),new Paint(3));Paint p=new Paint(3);p.setColor(0xFF00866B);c.drawOval(a.dp(8),a.dp(64),a.dp(56),a.dp(72),p);icons.put("treasure-fox",image);return image;}
@@ -266,7 +263,8 @@ final class HomeMap implements LocationListener,SensorEventListener {
         else {selected=records.get(id);selectedKind=id.startsWith("stop:")?"stop":"lost";}
         detent=1;renderSheet();refreshMarkers();
     }
-    void selectBuilding(JSONObject building,boolean preserveFilter){
+    void selectBuilding(JSONObject building,boolean preserveFilter){if(building==null)return;focusBuilding(building,preserveFilter);BuildingActivity.open(a,building);}
+    private void focusBuilding(JSONObject building,boolean preserveFilter){
         if(building==null)return;pendingFocus=false;selected=building;food=null;selectedKind="building";selectedId="building:"+building.optString("id");detent=1;
         if(!preserveFilter){filter=0;lostOnly=false;}
         search.setText("");search.clearFocus();((android.view.inputmethod.InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(search.getWindowToken(),0);
@@ -308,7 +306,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
             LinearLayout names=a.column();TextView title=a.text(selected.optString("title"),15,UiActivity.INK,true);title.setMaxLines(2);names.addView(title);a.gap(names,4);names.addView(a.text(selected.optString("place")+" · "+selected.optInt("distance")+"m",12,UiActivity.SUB,false));row.addView(names,new LinearLayout.LayoutParams(0,-2,1));row.addView(a.iconButton(R.drawable.ic_x,"퀘스트 미리보기 닫기",UiActivity.SUB,this::closeSheet),new LinearLayout.LayoutParams(a.dp(44),a.dp(44)));sheet.addView(row);a.gap(sheet,12);
             LinearLayout footer=a.row();footer.addView(a.text(String.format(Locale.KOREA,"%,d원",selected.optInt("reward")),20,color,true),new LinearLayout.LayoutParams(0,-2,1));Button detail=a.button("상세 보기",UiActivity.TEAL,UiActivity.WHITE,()->a.quests.detail(selected));a.leadingIcon(detail,R.drawable.ic_arrow_right,18,UiActivity.WHITE);footer.addView(detail,new LinearLayout.LayoutParams(-2,a.dp(42)));sheet.addView(footer);view.post(this::positionControls);return;
         }
-        if(selectedKind.isEmpty()){sheet.setVisibility(View.GONE);sp.height=0;sheet.setLayoutParams(sp);view.post(this::positionControls);return;}
+        if(selectedKind.isEmpty()||selectedKind.equals("building")){sheet.setVisibility(View.GONE);sp.height=0;sheet.setLayoutParams(sp);view.post(this::positionControls);return;}
         sheet.setVisibility(View.VISIBLE);
         FrameLayout grip=new FrameLayout(a);View pill=new View(a);pill.setBackground(a.shape(0xFFD4D9DC,2));grip.addView(pill,new FrameLayout.LayoutParams(a.dp(40),a.dp(4),Gravity.CENTER));grip.setContentDescription("하단 목록 펼치기 또는 접기");grip.setFocusable(true);grip.setOnClickListener(v->{detent=detent==2?1:detent+1;renderSheet();});sheet.addView(grip,new LinearLayout.LayoutParams(-1,a.dp(20)));
         final float[] down={0};View.OnTouchListener drag=(v,e)->{if(e.getAction()==MotionEvent.ACTION_DOWN)down[0]=e.getRawY();if(e.getAction()==MotionEvent.ACTION_UP){float delta=e.getRawY()-down[0];if(Math.abs(delta)>a.dp(12)){detent=Math.max(0,Math.min(2,detent+(delta<0?1:-1)));renderSheet();return true;}v.performClick();return true;}return true;};grip.setOnTouchListener(drag);a.gap(sheet,12);
@@ -318,11 +316,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
         else header.addView(a.iconButton(R.drawable.ic_x,"상세 정보 닫기",UiActivity.SUB,this::closeSheet),new LinearLayout.LayoutParams(a.dp(44),a.dp(44)));
         names.setOnTouchListener(drag);sheet.addView(header,new LinearLayout.LayoutParams(-1,selectedKind.equals("stop")||selectedKind.equals("building")?-2:a.dp(44)));
         if(detent>0){a.gap(sheet,12);LinearLayout c=a.column();sheet.addView(a.scroll(c),new LinearLayout.LayoutParams(-1,0,1));
-            if(selectedKind.equals("building")&&selected!=null){
-                JSONObject building=selected;FlowRow badges=new FlowRow(a,a.dp(8));for(String kind:new String[]{"약국","편의점","카페","식당"}){int count=directory.inBuilding(building,kind).size();if(count==0)continue;Button badge=a.button(kind+" "+count,AmenityStyle.wash(kind),AmenityStyle.color(kind),()->BuildingActivity.open(a,building,kind,null));badge.setTextSize(12);badge.setPadding(a.dp(11),0,a.dp(11),0);a.leadingIcon(badge,AmenityStyle.icon(kind),14,AmenityStyle.color(kind));badges.addView(badge,new ViewGroup.LayoutParams(-2,a.dp(44)));}c.addView(badges,new LinearLayout.LayoutParams(-1,-2));a.gap(c,10);
-                LinearLayout actions=a.row();Button details=a.button("건물 상세",UiActivity.TEAL,UiActivity.WHITE,()->BuildingActivity.open(a,building));actions.addView(details,new LinearLayout.LayoutParams(0,a.dp(48),1));Button route=a.button("길찾기",UiActivity.BG,UiActivity.TEAL,()->directions(building.optString("name"),building.optDouble("latitude"),building.optDouble("longitude")));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(a.dp(98),a.dp(48));rp.leftMargin=a.dp(10);actions.addView(route,rp);c.addView(actions);
-            }
-            else if(selectedKind.equals("amenities"))amenitySheet(c);
+            if(selectedKind.equals("amenities"))amenitySheet(c);
             else if(selectedKind.equals("food")&&food!=null)foodSheet(c);
             else if(selectedKind.equals("stop")){a.action(c,"셔틀 정류장 전체 보기",this::showShuttleRoute);if(selected!=null&&selected.optJSONArray("geo")!=null){JSONArray geo=selected.optJSONArray("geo");a.action(c,"정류장 길찾기",()->directions(selected.optString("name"),geo.optDouble(0),geo.optDouble(1)));}shuttleText=a.text(status,14,UiActivity.SUB,false);shuttleText.setLineSpacing(a.dp(5),1);c.addView(shuttleText);shuttleSummary();}
             else if(selectedKind.equals("lost")&&selected!=null){
@@ -339,10 +333,8 @@ final class HomeMap implements LocationListener,SensorEventListener {
             }
         }
         int height=a.dp(detent==0?100:detent==1?(selectedKind.equals("amenities")?380:selectedKind.equals("food")?400:300):580);if(view.getHeight()>0&&detent==2)height=Math.min(height,(int)(view.getHeight()*.72));
-        if(selectedKind.equals("building"))height=buildingSheetHeight();
         sp.height=height;sheet.setLayoutParams(sp);view.post(this::positionControls);
     }
-    private int buildingSheetHeight(){return BuildingHitTest.sheetHeight(a.dp(detent==0?100:detent==1?240:580),view.getHeight(),top.getBottom(),a.dp(100));}
     void amenitySheet(LinearLayout c){
         a.chips(c,new String[]{"전체","약국","편의점","카페"},amenityKind==null?0:Arrays.asList("약국","편의점","카페").indexOf(amenityKind)+1,n->{amenityKind=n==0?null:new String[]{"약국","편의점","카페"}[n-1];renderSheet();refreshMarkers();});
         List<PlaceDirectory.Amenity> items=directory.browse(amenityKind);for(PlaceDirectory.Amenity item:items){Button row=a.button(item.name()+"\n"+item.location(),0,UiActivity.INK,()->openAmenity(item));row.setTextSize(14);row.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);row.setPadding(0,a.dp(14),0,a.dp(14));c.addView(row,new LinearLayout.LayoutParams(-1,-2));a.divider(c,UiActivity.LINE);}a.note(c,items.size()+"곳 · 지도 표시는 시설이 있는 건물 위치예요");
