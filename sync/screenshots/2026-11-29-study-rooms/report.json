@@ -1,0 +1,10 @@
+{
+  "passed": [
+    "402dp",
+    "320dp-font130"
+  ],
+  "limits": [
+    "No school credentials or reservations submitted",
+    "Authenticated room selector remains unverified"
+  ]
+}
