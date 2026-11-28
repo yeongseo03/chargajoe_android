@@ -4,10 +4,12 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Point;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.widget.TextView;
+import com.kakao.vectormap.KakaoMap;
 import com.kakao.vectormap.label.Label;
 import com.kakao.vectormap.label.LabelLayer;
 import java.io.File;
@@ -76,5 +78,34 @@ final class CityBusScenarios {
     static Object get(Object target,String name){try{Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(target);}catch(Exception e){throw new RuntimeException(e);}}
     static void set(Object target,String name,Object value){try{Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);f.set(target,value);}catch(Exception e){throw new RuntimeException(e);}}
     static void require(boolean ok,String message){if(!ok)throw new AssertionError(message);}
-    void capture(String name)throws Exception{test.waitForIdleSync();SystemClock.sleep(350);Bitmap image=test.getUiAutomation().takeScreenshot();require(image!=null,"Native screenshot");try(FileOutputStream out=new FileOutputStream(new File(output,name+".png"))){image.compress(Bitmap.CompressFormat.PNG,100,out);}image.recycle();}
+    boolean greenMarkersRendered(Bitmap image){
+        List<Point> centers=value(()->{
+            List<Point> points=new ArrayList<>();int[] origin=new int[2];home.mapBox.getLocationOnScreen(origin);
+            KakaoMap map=(KakaoMap)get(home,"map");
+            for(Label label:labels().values()){
+                Point p=map.toScreenPoint(label.getPosition());if(p==null)continue;
+                // The marker must be in the actual uncovered map, not behind a sheet.
+                if(p.x<home.a.dp(38)||p.x>home.view.getWidth()-home.a.dp(38)||p.y<home.top.getBottom()+home.a.dp(20)||p.y>home.sheet.getTop()-home.a.dp(20))return Collections.emptyList();
+                points.add(new Point(p.x+origin[0],p.y+origin[1]));
+            }
+            return points;
+        });
+        if(centers.size()!=3)return false;
+        for(Point p:centers){
+            int green=0;for(int y=Math.max(0,p.y-home.a.dp(18));y<Math.min(image.getHeight(),p.y+home.a.dp(18));y++)for(int x=Math.max(0,p.x-home.a.dp(35));x<Math.min(image.getWidth(),p.x+home.a.dp(35));x++){
+                int color=image.getPixel(x,y);if(Math.abs(((color>>16)&255)-22)<8&&Math.abs(((color>>8)&255)-132)<8&&Math.abs((color&255)-72)<8)green++;
+            }
+            if(green<home.a.dp(10)*home.a.dp(10))return false;
+        }
+        return true;
+    }
+    void capture(String name)throws Exception{
+        test.waitForIdleSync();boolean verify=name.startsWith("02-")||name.startsWith("03-")||name.startsWith("05-");Bitmap image=null;boolean rendered=false;
+        for(int attempt=0;attempt<(verify?30:1);attempt++){
+            SystemClock.sleep(350);if(image!=null)image.recycle();image=test.getUiAutomation().takeScreenshot();require(image!=null,"Native screenshot");
+            if(!verify||greenMarkersRendered(image)){rendered=true;break;}
+        }
+        try(FileOutputStream out=new FileOutputStream(new File(output,name+".png"))){image.compress(Bitmap.CompressFormat.PNG,100,out);}image.recycle();
+        require(rendered,"All three numbered green markers must be visibly rendered above basemap tiles in the uncovered viewport: "+name);
+    }
 }

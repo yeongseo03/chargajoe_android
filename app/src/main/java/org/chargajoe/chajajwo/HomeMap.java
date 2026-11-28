@@ -129,10 +129,13 @@ final class HomeMap implements LocationListener,SensorEventListener {
             public void onMapDestroy(){if(attempt!=mapGeneration)return;map=null;layer=null;vehicleLayer=null;cityBusLayer=null;cityBusLabels.clear();cityBusPoints.clear();treasureLayer=null;foxes.clear();markers.clear();vehicles.clear();vehiclePoints.clear();}
             public void onMapError(Exception e){android.util.Log.w("CampusMap","Map initialization failed",e);a.runOnUiThread(()->{if(attempt==mapGeneration&&!a.isDestroyed())fallback();});}
         },new KakaoMapReadyCallback(){
-            public void onMapReady(KakaoMap ready){if(attempt!=mapGeneration||a.isDestroyed())return;map=ready;layer=map.getLabelManager().addLayer(LabelLayerOptions.from("campus").setCompetitionType(CompetitionType.None).setZOrder(100));
-                treasureLayer=map.getLabelManager().addLayer(LabelLayerOptions.from("treasures").setCompetitionType(CompetitionType.None).setZOrder(200));
-                vehicleLayer=map.getLabelManager().addLayer(LabelLayerOptions.from("shuttle-vehicles").setCompetitionType(CompetitionType.None).setZOrder(300));
-                cityBusLayer=map.getLabelManager().addLayer(LabelLayerOptions.from("city-bus-vehicles").setCompetitionType(CompetitionType.None).setZOrder(310));
+            public void onMapReady(KakaoMap ready){if(attempt!=mapGeneration||a.isDestroyed())return;map=ready;
+                // Kakao reserves 0..999 for basemap rendering. Custom markers must stay
+                // above those tiles, including after tiles arrive and after resume.
+                layer=map.getLabelManager().addLayer(LabelLayerOptions.from("campus").setCompetitionType(CompetitionType.None).setZOrder(11000));
+                treasureLayer=map.getLabelManager().addLayer(LabelLayerOptions.from("treasures").setCompetitionType(CompetitionType.None).setZOrder(12000));
+                vehicleLayer=map.getLabelManager().addLayer(LabelLayerOptions.from("shuttle-vehicles").setCompetitionType(CompetitionType.None).setZOrder(13000));
+                cityBusLayer=map.getLabelManager().addLayer(LabelLayerOptions.from("city-bus-vehicles").setCompetitionType(CompetitionType.None).setZOrder(13100));
                 map.setOnLabelClickListener((m,l,label)->{Object tag=label.getTag();if(tag instanceof String)a.runOnUiThread(()->{lastMapItemTapAt=SystemClock.elapsedRealtime();select((String)tag);});return true;});
                 map.setPoiClickable(true);
                 map.setOnPoiClickListener((m,position,name,id)->a.runOnUiThread(()->{
