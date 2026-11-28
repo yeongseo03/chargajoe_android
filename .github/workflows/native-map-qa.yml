@@ -1,4 +1,4 @@
-name: Native map and shuttle QA
+name: Native campus integration QA
 on:
   push:
     branches: [main, 'codex/ios-main-*', 'codex/ios-android-*']
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   native-map:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       KAKAO_ANDROID_NATIVE_KEY: ${{ secrets.KAKAO_ANDROID_NATIVE_KEY }}
       ANDROID_AVD_HOME: ${{ github.workspace }}/.local/avd
@@ -133,6 +133,26 @@ jobs:
             adb shell am force-stop org.chargajoe.chajajwo
             test "$status" -eq 0
             grep -q 'status=passed' "runtime-qa/city-buses-$NAME.txt"
+          done
+      - name: Exercise integrated dining and study-room flows
+        if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
+        run: |
+          for SCENARIO in dining studyrooms; do
+            if [ "$SCENARIO" = dining ]; then DIRECTORY=dining-ui-qa; CAPTURE=01-menu-comparison.png; else DIRECTORY=study-room-qa; CAPTURE=01-kwanjeong.png; fi
+            for CONFIG in '804x1748 1.0 402' '640x1748 1.3 320-font130'; do
+              read -r SIZE FONT NAME <<< "$CONFIG"
+              adb shell wm size "$SIZE"
+              adb shell settings put system font_scale "$FONT"
+              set +e
+              timeout --kill-after=10s 180s adb shell am instrument -w -e scenario "$SCENARIO" org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner | tee "runtime-qa/$SCENARIO-$NAME.txt"
+              status=${PIPESTATUS[0]}
+              set -e
+              timeout 30s adb pull "/sdcard/Android/data/org.chargajoe.chajajwo/files/$DIRECTORY" "runtime-qa/$SCENARIO-$NAME" || true
+              adb shell am force-stop org.chargajoe.chajajwo
+              test "$status" -eq 0
+              grep -q 'status=passed' "runtime-qa/$SCENARIO-$NAME.txt"
+              test -s "runtime-qa/$SCENARIO-$NAME/$CAPTURE"
+            done
           done
       - name: Collect diagnostics
         if: always()

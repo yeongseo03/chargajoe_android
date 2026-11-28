@@ -17,7 +17,12 @@
     "campusPlanner": "app/src/main/java/org/chargajoe/chajajwo/PlannerActivity.java",
     "treasures": "app/src/main/java/org/chargajoe/chajajwo/TreasureActivity.java",
     "arCamera": "app/src/main/java/org/chargajoe/chajajwo/ArTreasureCamera.java",
-    "retiredVisitReminders": "app/src/main/java/org/chargajoe/chajajwo/RetiredVisitReminders.java"
+    "retiredVisitReminders": "app/src/main/java/org/chargajoe/chajajwo/RetiredVisitReminders.java",
+    "cityBusFeed": "app/src/main/java/org/chargajoe/chajajwo/CityBusFeed.java",
+    "cityBusState": "app/src/main/java/org/chargajoe/chajajwo/CityBusState.java",
+    "studyRooms": "app/src/main/java/org/chargajoe/chajajwo/StudyRoomsActivity.java",
+    "studyRoomBrowser": "app/src/main/java/org/chargajoe/chajajwo/StudyRoomWebActivity.java",
+    "diningMenuPolicy": "app/src/main/java/org/chargajoe/chajajwo/DiningMenuPolicy.java"
   },
   "android_overrides": {
     "2026-11-29": {
@@ -41,6 +46,28 @@
         "indoor-directory"
       ],
       "reason": "Explicit user feedback after installing the Android APK"
+    },
+    "dining-2026-11-29": {
+      "design": "selected menu-comparison concept 1",
+      "hidden_menu_buildings": [
+        "101동",
+        "220동",
+        "30-2동"
+      ],
+      "dure": "self-corner only; tab-scoped policy"
+    },
+    "city-buses-2026-11-29": {
+      "routes": [
+        "5511",
+        "5516",
+        "5513"
+      ],
+      "markers": "green numbered live positions; separate from campus shuttle"
+    },
+    "study-rooms-2026-11-29": {
+      "kwanjeong": "official authenticated browser timetable; no native per-room aggregate",
+      "dental": "public calendar",
+      "other_sources": "unknown/telephone-only states; never infer vacancy"
     }
   }
 }

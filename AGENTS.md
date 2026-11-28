@@ -41,6 +41,19 @@ retains its own blue markers and existing freshness/movement rules. Native QA
 fixtures belong exclusively in androidTest; run the city-buses instrumentation
 scenario as well as existing shuttle regression after map changes.
 
+## Integrated study-room sources (2026-11-29)
+
+The user requested one APK combining building feedback, selected dining UI,
+city buses and study-room timetables after the parallel tasks complete. Preserve
+all four Android overrides on future iOS syncs. Study-room entry remains in the
+Home filter/search and applicable library building Facilities/status pages.
+Kwanjeong opens the official SSO timetable in a browser tab; native room-by-room
+automatic aggregation and private authenticated content were not implemented or
+verified. Dental has a public calendar; unavailable/telephone-only sources must
+remain explicit and must never be reported as vacant. Do not submit bookings or
+credentials as part of tests. Run parity, dining, studyrooms, city-buses and default
+shuttle instrumentation for integrated changes, at normal and enlarged text.
+
 ## Current explicit 1:1 request (2026-11-28)
 
 The user requested a complete port of latest iOS main into Android and pushing
