@@ -1,3 +1,70 @@
+# Integrated campus UI — 2026-11-29
+
+Final native 402dp/100% and 320dp/130% screens were inspected after merging all
+four tasks. Building taps open the original photo hub directly. Three equal-width
+hub tabs keep Facilities, a two-line retail/amenities label and Guide visible
+without horizontal scrolling, including enlarged text. Retired tasks/notifications/
+recommendations remain absent. Retail contains convenience, pharmacy and ATM filters.
+
+Dining retains the selected first white menu-comparison concept, readable wrapped
+rows, orange selection, summary/detail and menu exclusions. Study-room entry is
+available from Home/search and relevant library Facilities/status; authenticated
+sources are clearly separated from public calendars and unknown availability.
+Green numbered city-bus markers visibly render above basemap tiles; blue campus
+shuttle/stops retain their independent layer and freshness behavior.
+
+Nine integrated native runs passed; 75 unit tests passed; final crash buffer empty.
+Screenshots of real bundle dates and test-only bus coordinates are labeled as
+such. No school credentials/reservations or physical bus/GPS/AR field tests.
+See sync/screenshots/2026-11-29-integration/ and sync/VERIFICATION.md.
+
+---
+
+# Dining menu-comparison redesign — 2026-11-29
+
+final result: passed
+
+The user selected the first generated menu-comparison concept and requested
+tab-scoped menu exclusions. This Android feedback supersedes the older iOS
+DiningView presentation. Historical verification below is preserved.
+
+Visual target: ../output/dining-ui-concepts-20261129/01-menu-comparison.png.
+Comparison: ../output/dining-ui-implementation-20261129/design-comparison.png.
+Final native capture: ../output/dining-ui-implementation-20261129/390dp-reference/01-menu-comparison.png.
+The source is 852×1846 pixels. The reference viewport capture is 780×1784;
+excluding its 48px top and bottom OS areas gives 780×1688, or 390×844dp at
+density 2. Both app-content regions were normalized to 390×844 in one comparison.
+The mock's illustrative November 30 menu differs intentionally from the real
+October 30 bundled menu used only by instrumentation. Production defaults to
+the current Seoul date and keeps the original endpoint/cache.
+
+| Fidelity surface | Review |
+| --- | --- |
+| Typography | Native Korean sans-serif, strong heading/restaurant hierarchy, readable menu names, bold tabular disclosed prices; 130% text wraps without fixed row heights. |
+| Layout | White grouped surface, neutral separators, combined date/meal controls, search and one scrolling filter row, two-item previews, full-menu disclosure. Compact/large-text controls stack; all content scrolls above bottom navigation. |
+| Colors | White/neutral canvas and orange selection; selected fill and search hint were darkened for text contrast. Home retains teal; Dining uses orange. |
+| Assets | Existing native vector icons; stars preserve the app's favorite semantics. No screenshot-as-UI, generated food photographs or replacement logo. |
+| Copy/content | Real source restaurant names, prices and missing-price states. Three restaurants keep location/hours but expose no menus in the tab or its detail/search. Dure order-menu prices are excluded while self-corner dishes remain. |
+
+Fixed during QA: punctuation-only feed entries could render a colon as a menu;
+they now become a normal empty-menu state. Hint/selected text contrast was
+strengthened. The extra preview count and 48dp controls intentionally use more
+space than the illustrative mock. No remaining P0/P1/P2 visual findings.
+
+Ran: 60 unit tests (0 failures/errors/skips), assembleDebug,
+assembleDebugAndroidTest, lintDebug (0 errors; 55 existing project warnings,
+none in DiningScreen/DiningMenuPolicy), bundleRelease; git diff --check.
+Native dining scenarios passed at 402dp/100%, 320dp/130%, and the final
+390dp/100% reference viewport on the isolated API 36 ARM-bridge emulator.
+Covered list/detail exclusions, Dure self-only, hidden-dish search, favorites,
+disclosed-price filtering, meals, date picker and open-filter reset.
+The final two-viewport run's crash buffer was empty.
+
+Limit: check_parity.py was run and reaches a pre-existing visitReminders
+assertion because a separate authorized local change removes that feature.
+This UI task does not restore reminders or advance sync/applied.json.
+No physical-device/GPS, store publishing or account/server writes were performed.
+
 # Latest iOS app correspondence — 2026-11-28
 
 The user's current request targets iOS main `b7cb1f460289`, including its public

@@ -1,0 +1,100 @@
+{
+  "code_commit": "470eb7ef86bedc3dbb51cf61546b03d00f989932",
+  "application_tree": "b008f6ae35bd83671e34bb917dbe37b6c17ff49d",
+  "included": {
+    "building": "565102346f6f721bc84913098e86b836bca7d718",
+    "city_buses": "1a0ee9c4e645063cd27656724982b6af43f750bb",
+    "study_rooms": "7bcdcd57f16e5a46908543f60f5c20e3267a2380",
+    "dining": "Completed selected-concept implementation copied from the shared worktree; preserved tab-scoped policy"
+  },
+  "unit": {
+    "tests": 75,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "Error": 0,
+    "Warning": 54
+  },
+  "native_cases": [
+    "parity-402dp",
+    "parity-320dp-font130",
+    "dining-402dp",
+    "dining-320dp-font130",
+    "studyrooms-402dp",
+    "studyrooms-320dp-font130",
+    "city-buses-402dp",
+    "city-buses-320dp-font130",
+    "shuttle-402dp"
+  ],
+  "device": "API36 Google APIs x86_64 with ARM64 bridge / SwiftShader / animations disabled",
+  "crash_buffer_empty": true,
+  "all_three_hub_tabs_visible": true,
+  "apk_sha256": "f6f028c025cf7a0a341e2a78a0d028460f01c4b0a8128e07a30d9a514ced6662",
+  "test_apk_sha256": "35f512c2b7debe2725d47fe3279f7c1fec1ddb83ba0f0c82f5f46cbbbcb59783",
+  "apk_bytes": 48323267,
+  "aab_sha256": "5b8bf677db4c0224345b34193434f3ddeaf336baa568a91f246d5d684e5022bf",
+  "aab_signed": false,
+  "cloud": {
+    "build_run": 46169607998,
+    "native_run": 46169616353,
+    "code_ref": "470eb7ef86bedc3dbb51cf61546b03d00f989932",
+    "status": "success",
+    "build_status": "success",
+    "native_status": "success",
+    "native_api": 35,
+    "native_protocols_passed": [
+      "maps-402.txt",
+      "maps-320-font130.txt",
+      "shuttle.txt",
+      "city-buses-402.txt",
+      "city-buses-320-font130.txt",
+      "dining-402.txt",
+      "dining-320-font130.txt",
+      "studyrooms-402.txt",
+      "studyrooms-320-font130.txt"
+    ],
+    "build_url": "https://github.com/yeongseo03/chargajoe_android/actions/runs/46169607998",
+    "native_url": "https://github.com/yeongseo03/chargajoe_android/actions/runs/46169616353",
+    "native_artifact_sha256": "e0e755a2fa2aa32fd1db3c5beaff7dadb606676408a9ec52b2bf00a650af6076",
+    "native_crash_fatal_exception": false
+  },
+  "evidence_notes": [
+    "Dining uses real October 30 bundle menus in memory only; production defaults to the current Seoul date",
+    "City bus images use androidTest-only captured fixtures; actual late-night feed was empty",
+    "First native case passed; its images were recovered after changing an absolute Unicode Windows collection path to a relative path; installed app/test hashes were checked"
+  ],
+  "limits": [
+    "Kwanjeong opens an official school-login browser timetable; no native per-room automatic aggregation or authenticated post-login verification",
+    "Vet schedule unavailable; agriculture telephone-only; unknown is not vacancy",
+    "Physical ARCore/GPS/weekday shuttle and city-bus field testing not performed",
+    "No production account/quest/financial writes, reservations, iOS changes or Play publication"
+  ],
+  "signing": {
+    "verified": true,
+    "scheme": "APK Signature Scheme v2",
+    "certificate_sha256": "c200fab429036d9925d519d6dc8f197c0cca6c47e48494fca990cc513a99a10a"
+  },
+  "package": {
+    "id": "org.chargajoe.chajajwo",
+    "version_name": "1.1.2",
+    "version_code": 5,
+    "min_sdk": 26,
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a"
+    ]
+  },
+  "download": {
+    "release": "https://github.com/yeongseo03/chargajoe_android/releases/tag/android-integrated-20261129",
+    "apk": "https://github.com/yeongseo03/chargajoe_android/releases/download/android-integrated-20261129/chargajoe-android-integrated-20261129.apk",
+    "github_digest_verified": true,
+    "source_tag_commit": "470eb7ef86bedc3dbb51cf61546b03d00f989932",
+    "repository_visibility": "private",
+    "github_login_required": true,
+    "asset_id": 805387714,
+    "asset_state": "uploaded",
+    "local_file": "APK/chargajoe-android-integrated-20261129.apk"
+  }
+}

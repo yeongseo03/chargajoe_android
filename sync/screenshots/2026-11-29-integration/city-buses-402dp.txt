@@ -1,0 +1,5 @@
+INSTRUMENTATION_RESULT: checks=[Three native green markers with route numbers, separate IDs and real-coordinate rendering, Marker tap opens route, vehicle, direction, freshness and source details, Transient errors and All/Bus changes retain fresh native label identity, Other filters and pause/resume hide, restore and preserve fresh positions, Expired observations disappear without fabricated fallback vehicles, All routes recover on independent fresh observations]
+INSTRUMENTATION_RESULT: limits=Native UI uses test-only synthetic coordinates; live 5511/5516/5513 feeds were empty during overnight verification.
+INSTRUMENTATION_RESULT: screenshots=/storage/emulated/0/Android/data/org.chargajoe.chajajwo/files/city-bus-qa
+INSTRUMENTATION_RESULT: status=passed
+INSTRUMENTATION_CODE: -1

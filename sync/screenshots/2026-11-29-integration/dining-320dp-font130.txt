@@ -1,0 +1,3 @@
+INSTRUMENTATION_RESULT: checks=Native layout, three menu exclusions including detail, Dure self-only, hidden dish search, favorites, prices, meals and date picker
+INSTRUMENTATION_RESULT: status=passed
+INSTRUMENTATION_CODE: -1

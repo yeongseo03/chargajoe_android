@@ -1,3 +1,85 @@
+# Integrated Android verification — 2026-11-29
+
+All four requested changes are combined in one application: direct building-photo
+entry with 시설정보 / 식당·카페·편의시설 / 이용 안내; retired tasks/reminders/upcoming
+previews and space/time recommendations; the selected dining comparison design
+and tab-scoped menu policy; green live city buses 5511/5516/5513; official study-room
+timetables and explicit source limits. Building classes/favorites and ordinary
+routing remain. Study-room links stay in Facilities/status on relevant libraries;
+merging did not restore the removed home/task/recommendation screens.
+
+Ran on the clean integration worktree: 75 unit tests, zero failures/errors/skips;
+assembleDebug; assembleDebugAndroidTest; lintDebug (zero errors, 54 warnings);
+bundleRelease and lintVitalRelease. Existing version and registered debug signing
+configuration retained. APK is installable; the release AAB is unsigned and is
+only a verification artifact. No Play upload or new signing key.
+
+Ran: nine native executions with the same app/test APK hashes. Parity/building,
+dining, studyrooms and city-buses each passed at 402dp/100% and 320dp/130%, plus
+the seven-group shuttle regression at 402dp. Checks include three fully visible
+ordered hub tabs; direct photo entry without an intermediate detail prompt; legacy
+alarm/channel/notification retirement preserving classes/favorites; pharmacy/menu/
+lab/timetable/guide flows; hidden restaurant menus and Dure self-corner filtering;
+secure public calendar/error/SSO-browser flows; actual rendered green numbered
+bus labels, filters/lifecycle/source expiry; and retained stops-only shuttle rules.
+Captures require a focused app-owned window, including native app dialogs.
+Final crash buffer empty. Focused final screens were visually inspected.
+
+The first native case itself passed; screenshot collection was recovered after
+fixing the Windows absolute-Unicode destination path. Installed APK hashes were
+verified before continuing. Earlier shared-emulator attempts were discarded after
+parallel work installed different APKs; they are not reported as integrated passes.
+Dining images use real 2026-10-30 bundled menus in memory only. City bus visual
+checks use test-only coordinates; no synthetic production positions were added.
+
+[GitHub Android build](https://github.com/yeongseo03/chargajoe_android/actions/runs/46169607998)
+and [native integration QA](https://github.com/yeongseo03/chargajoe_android/actions/runs/46169616353)
+both passed on code commit `470eb7ef86bedc3dbb51cf61546b03d00f989932`.
+The application source tree is pinned in the evidence report, so later
+evidence-only commits can be distinguished from the exact tested code. CI includes
+dining and studyrooms at both text sizes in addition to parity, city-buses and
+shuttle checks. Local native QA used API 36 and cloud native QA used API 35.
+
+[Integrated installable APK](https://github.com/yeongseo03/chargajoe_android/releases/tag/android-integrated-20261129)
+was published with the tested source tag and verified GitHub asset SHA-256
+`f6f028c025cf7a0a341e2a78a0d028460f01c4b0a8128e07a30d9a514ced6662`.
+The repository remains private; GitHub downloads require an account with repository
+access. The same APK is also provided as a local file. No visibility change.
+
+Limits: Kwanjeong uses an official school-login browser timetable, not a native
+per-room aggregate; private post-login content remains unverified. Dental provides
+a public calendar, vet's timetable is unavailable and agriculture is telephone-only.
+Unknown/error states never imply free rooms. Actual late-night city positions were
+empty; physical AR/GPS and real vehicle field conditions remain untested. No
+school login/booking submission, production data writes, iOS changes or Play rollout.
+
+Evidence: screenshots/2026-11-29-integration/ and ../design-qa.md.
+
+---
+
+# Android dining feedback — 2026-11-29
+
+The selected first concept is implemented as a native white menu-comparison
+list with compact controls, two-menu previews and full details. Search,
+account-scoped favorites, prices, open-now, cafe and map/directions remain.
+DiningMenuPolicy hides menus for 버거운버거/220동식당/공대간이식당 only in this
+tab, retaining their location/hours, and limits 두레미담 to self-corner dishes.
+The legacy feed assigns priced order dishes to the self-corner unit; those are
+suppressed without changing bundled/shared/map data. Explicit section metadata,
+if provided by a later feed, takes precedence over that legacy fallback.
+
+Ran: 60 unit tests, no failures/errors; debug and instrumentation APKs,
+lintDebug (zero errors), release bundle. Native dining checks passed at
+402dp/100%, 320dp/130%, and 390dp/100%; screenshots and logs are in
+../../output/dining-ui-implementation-20261129/. Real October 30 bundle data
+was injected in memory only for repeatable UI checks; no fake production menu
+or date was added. See ../design-qa.md for the normalized visual comparison.
+
+Resolved at integration: the independent dining check initially encountered the
+removed visitReminders feature-path marker in the shared worktree. The integrated
+metadata now records the retired alarm cleanup and explicit Android overrides;
+source/resource/RPC checks pass. Original source pins remain unchanged.
+
 # Latest iOS public app port — 2026-11-28
 
 Source: `myunlee133-beep/charg_a_joe_app@b7cb1f4602893fdeb042783a6aa705349dfa3e93`.

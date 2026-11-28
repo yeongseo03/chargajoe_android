@@ -1,6 +1,12 @@
 # 찾아줘 Android
 
-[최신 iOS main](https://github.com/myunlee133-beep/charg_a_joe_app)의 공개 앱을 네이티브 Java Android로 이식합니다. 이번 기준은 `b7cb1f4602893fdeb042783a6aa705349dfa3e93`이며, 검증 완료 리비전은 `sync/applied.json`에 기록합니다. 2026-11-29 사용자 피드백에 따른 건물 화면·기능 제외 사항은 iOS와 별도로 유지합니다.
+[최신 iOS main](https://github.com/myunlee133-beep/charg_a_joe_app)의 공개 앱을 네이티브 Java Android로 이식합니다. 이번 기준은 `b7cb1f4602893fdeb042783a6aa705349dfa3e93`이며, 검증 완료 리비전은 `sync/applied.json`에 기록합니다. 2026-11-29 사용자 요청에 따른 건물 화면·기능 제외, 식당 UI·메뉴 정책, 시내버스와 스터디룸 연결은 iOS와 별도로 유지합니다.
+
+## 설치용 APK
+
+[2026-11-29 통합 APK 다운로드](https://github.com/yeongseo03/chargajoe_android/releases/download/android-integrated-20261129/chargajoe-android-integrated-20261129.apk) · Android 8.0 이상, ARM64/ARMv7, 기존 등록 개발 서명.
+비공개 저장소이므로 GitHub에서 이 저장소에 접근 가능한 계정으로 로그인해야 내려받을 수 있습니다.
+건물 피드백·식당 UI·시내버스·스터디룸 작업을 함께 포함합니다. 75개 단위 테스트와 9개 로컬 실행 검증, GitHub 빌드·통합 기기 검증을 통과했습니다. [검증 기록과 제한](sync/VERIFICATION.md)을 확인하세요.
 
 ## 현재 앱
 
@@ -37,6 +43,8 @@ python tools/check_parity.py
 ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug bundleRelease
 adb shell am instrument -w -e scenario studyrooms org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
 adb shell am instrument -w -e scenario parity org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
+adb shell am instrument -w -e scenario dining org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
+adb shell am instrument -w -e scenario studyrooms org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
 adb shell am instrument -w org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
 adb shell am instrument -w -e scenario city-buses org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
 ```

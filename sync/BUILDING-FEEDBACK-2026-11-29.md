@@ -1,3 +1,7 @@
+> Integrated and verified with the dining, city-bus and study-room tasks.
+> See VERIFICATION.md and screenshots/2026-11-29-integration/ for the final
+> 75-unit-test / nine-native-run evidence. The candidate hash below is historical.
+
 # Building feedback, 2026-11-29
 
 User override: remove tasks, visit reminders, upcoming tasks, space and visit-time
@@ -10,12 +14,12 @@ Code includes one-time legacy alarm/notification retirement preserving classes
 and favorites. Both size suites passed before the last two-line tab-label finish;
 the final code compiled with 55 unit tests passing, zero lint errors (54 warnings),
 APK/test APK and release bundle. Seven shuttle groups passed. Final tab visibility
-will be rechecked on the integrated build; early shared-emulator runs were rejected
+was rechecked on the integrated build with all three tabs fully visible; early shared-emulator runs were rejected
 because System UI or another task's APK interrupted the run.
 
 The user then requested waiting for the dining, city-bus and study-room tasks and
-receiving one integrated APK. This branch is a saved feature patch, not the final
-integration or APK delivery. Retain all removed-feature overrides while merging.
+receiving one integrated APK. This patch was saved separately and then included in the final
+integration and APK delivery. Retain all removed-feature overrides while merging.
 
 Immutable local candidate APK SHA-256:
 7e0e889c5bfd11eb6e00686c91d23fb8716401a587a6de266021f7c9d517fa3b.
