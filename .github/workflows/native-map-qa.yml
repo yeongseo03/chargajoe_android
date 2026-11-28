@@ -118,6 +118,22 @@ jobs:
           adb shell am force-stop org.chargajoe.chajajwo
           test "$status" -eq 0
           grep -q 'status=passed' runtime-qa/shuttle.txt
+      - name: Exercise Seoul city bus markers and lifecycle
+        if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
+        run: |
+          for CONFIG in '804x1748 1.0 402' '640x1748 1.3 320-font130'; do
+            read -r SIZE FONT NAME <<< "$CONFIG"
+            adb shell wm size "$SIZE"
+            adb shell settings put system font_scale "$FONT"
+            set +e
+            timeout --kill-after=10s 120s adb shell am instrument -w -e scenario city-buses org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner | tee "runtime-qa/city-buses-$NAME.txt"
+            status=${PIPESTATUS[0]}
+            set -e
+            timeout 30s adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/city-bus-qa "runtime-qa/city-buses-$NAME" || true
+            adb shell am force-stop org.chargajoe.chajajwo
+            test "$status" -eq 0
+            grep -q 'status=passed' "runtime-qa/city-buses-$NAME.txt"
+          done
       - name: Collect diagnostics
         if: always()
         run: |
