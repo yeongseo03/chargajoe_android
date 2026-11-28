@@ -703,3 +703,23 @@ authentication boundaries, map filters and quest map-preview flow passed. The
 post-fix crash buffer was empty. Native comparisons and focused evidence are
 committed under sync/screenshots/2026-11-03/. Account operations are retained
 under the community profile so Me follows the iOS two-section layout.
+
+
+# Seoul city bus positions — 2026-11-29
+
+Ran: parity checks; 69 unit tests; debug and instrumentation APK assembly;
+lintDebug (zero errors, 51 warnings); bundleRelease and release shrinking.
+Production source: 73b953a6b4dd. Cloud Android build 46166970545 passed.
+Native API 35 run 46166971634 passed eleven existing map groups at 402dp/100%
+and 320dp/130%, seven shuttle groups, and six city-bus groups at each size.
+The city checks inspect actual green pixels at projected coordinates, including
+after details and lifecycle recovery; reviewed final screenshots show all three
+numbered markers above loaded map tiles. The crash buffer is empty.
+
+Limits: the three official route responses were successful and empty overnight.
+Native city-marker scenarios use test-only synthetic coordinates; daytime
+movement and physical-device GPS were not field-tested. Local API 36 emulator
+boot attempts were unsuccessful under host resource constraints; no local
+API 36 native success is claimed. No Play release was uploaded.
+See [CITY-BUSES.md](CITY-BUSES.md) and the screenshots/transcripts under
+[screenshots/2026-11-29-city-buses](screenshots/2026-11-29-city-buses).

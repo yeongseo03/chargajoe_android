@@ -34,14 +34,27 @@ spent at the source. Marker labels keep stable route/vehicle identity; stationar
 GPS does not acquire invented motion. No route lines or production fixtures are
 introduced.
 
+Custom map labels use SDK-supported zOrders 11000–13100, preserving campus,
+treasure, shuttle and city-bus order above the basemap. The old 100–310 values
+fell in Kakao's reserved internal 0–999 range, allowing loaded tiles to cover
+markers. See the [Kakao label rendering guide](https://apis.map.kakao.com/android_v2/docs/api-guide/label/).
+
 Ran: parity contract checks and 69 unit tests, including 11 city-bus regressions;
-debug APK and separate instrumentation APK compilation/assembly.
+debug APK and separate instrumentation APK assembly, lintDebug (0 errors, 51
+warnings), bundleRelease and release shrinking. Final production source: `73b953a6b4dd`.
 
 Native scenario: `-e scenario city-buses` verifies all three green numbered SDK
 markers, details, retained label identity, filter/lifecycle hiding and recovery,
-error states and expiry. It is also included in the native map CI workflow at
-402dp and 320dp with 130% text. Screenshots and final native/build results will be
-recorded after execution.
+error states and expiry. It also checks green pixels at each SDK-projected marker
+position in the uncovered viewport, before and after details and lifecycle
+recovery, so model existence alone cannot pass a hidden marker. It is included in the native map CI workflow at
+402dp and 320dp with 130% text. The final [native run](https://github.com/yeongseo03/chargajoe_android/actions/runs/46166971634)
+passed all six city-bus groups at both sizes, including actual rendered-pixel
+checks before/after details and lifecycle recovery. Eleven existing map groups
+at each size and seven shuttle groups also passed. The crash buffer is empty.
+The [Android build run](https://github.com/yeongseo03/chargajoe_android/actions/runs/46166970545)
+also passed. Reviewed screenshots, transcripts, source/artifact hashes and limits
+are in [screenshots/2026-11-29-city-buses](screenshots/2026-11-29-city-buses).
 
 Live-source limitation: all three official route responses were successful and
 empty around 01:12 KST. The populated schema was independently verified against
