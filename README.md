@@ -10,7 +10,7 @@
 - **식당·카페**: 같은 식단 URL과 오프라인 번들, 날짜·끼니·가격·운영 중·즐겨찾기 필터. 교내 카페 7곳의 메뉴/사진/설명/출처를 원본과 연결합니다. 공개되지 않은 가격·혼잡도·좌석은 만들어 표시하지 않습니다.
 - **시간표·건물 즐겨찾기**: 기기에 저장하는 수업과 건물 즐겨찾기, 시간 겹침 검사, 주간 시간표와 다음 수업 동선을 유지합니다. 할 일·방문 알림·다가오는 할 일·공간/방문 시간 추천은 사용자 요청으로 제거했습니다. 업데이트 후 첫 실행에서 기존 방문 알림을 취소합니다.
 - **보물 찾기**: 원본 보물 9종, 50m 안에서만 나타나는 지도 여우, 단서·등급 필터·미발견 실루엣, 보물 열기와 기기 내 수집 기록. 지원 기기에서는 ARCore 카메라와 실제 공간 앵커를 사용하고, 미지원 기기는 iOS와 같은 그라데이션/상자 화면을 사용합니다. 현재 iOS의 대상 사진 그룹은 비어 있으므로 두 플랫폼 모두 사진 인식 전용 단계는 활성화하지 않습니다.
-- **셔틀**: 교내순환 41946만 사용합니다. 정류장과 실제로 변화가 확인된 차량을 표시하고 3분 정차 시 숨깁니다. 노선 선과 임의 이동은 만들지 않습니다. 기존 Android 요청에 따른 누락/오류 보호, 중복/역순 응답 거절, 20초 원본 관측 만료는 유지합니다. 운행사 노선도 좌표 기반 추정치이며 GPS·도착예정시간이 아닙니다.
+- **셔틀·시내버스**: 전체 지도와 셔틀·버스 필터에서 교내순환 41946(파란색)과 서울 시내버스 **5511·5516·5513(초록색·노선번호 표시)**을 함께 봅니다. 시내버스는 서울시 공식 웹 지도에서 제공하는 실제 좌표를 20초마다 조회하고, 마커를 누르면 차량번호·진행방향·관측 나이를 표시합니다. 노선별 오류는 독립 처리하고 90초 지난 위치는 숨깁니다. 교내순환은 기존 운행사 노선도 기반 추정 위치, 이동 확인·3분 정차 숨김·20초 원본 만료를 유지합니다. 노선 선과 임의 이동은 만들지 않습니다.
 - **길찾기**: 건물·식당·시설·정류장 및 다음 수업 경로를 앱 안의 공식 카카오 지도 웹 화면으로 연결합니다. 출발/도착 교환과 도보/대중교통/자동차를 지원하며 외부 앱·스토어·유사 도메인을 차단합니다. 전화는 `ACTION_DIAL`만 엽니다.
 
 ## 대응 코드
@@ -36,6 +36,7 @@ python tools/check_parity.py
 ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug bundleRelease
 adb shell am instrument -w -e scenario parity org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
 adb shell am instrument -w org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
+adb shell am instrument -w -e scenario city-buses org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
 ```
 
 Windows에서는 `gradlew.bat`를 사용합니다. APK는 `app/build/outputs/apk/debug/`, AAB는 `app/build/outputs/bundle/release/`에 생성됩니다. 서명 환경 변수가 없는 AAB는 검증용이며 Play 제출용 서명 번들이 아닙니다. 이번 작업에서 릴리스 버전/업로드 키를 교체하거나 Play에 게시하지 않습니다.

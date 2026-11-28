@@ -27,6 +27,20 @@ convenience stores, pharmacies and banks/ATMs alongside restaurants and cafes.
 Keep timetable editing, normal directions, indoor directory and factual operating
 information. This is an Android-only product change; do not edit the iOS repository.
 
+## Explicit city bus positions (2026-11-29)
+
+The user requested live Seoul city buses 5511, 5516 and 5513 alongside the campus
+shuttle. Preserve CityBusFeed/CityBusState and the separate green numbered vehicle
+layer in All and Shuttle/Bus views during future iOS synchronization. City buses
+use the official Seoul public map HTTPS feed and actual WGS84 coordinates, never
+the shuttle schematic projection. Source vehicle timestamps are in Asia/Seoul;
+replayed data must not renew observations. Keep per-route cancellation, independent
+failure handling, a 20-second polling interval and 90-second source expiry. Empty
+or failed sources must never generate synthetic production positions. The shuttle
+retains its own blue markers and existing freshness/movement rules. Native QA
+fixtures belong exclusively in androidTest; run the city-buses instrumentation
+scenario as well as existing shuttle regression after map changes.
+
 ## Current explicit 1:1 request (2026-11-28)
 
 The user requested a complete port of latest iOS main into Android and pushing

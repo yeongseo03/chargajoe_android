@@ -1,0 +1,33 @@
+{
+  "source_commit": "73b953a6b4dd2ef0a87ab88bf3e2078ac6bfc26a",
+  "artifacts": {
+    "chajajwo-city-buses-debug.apk": {
+      "bytes": 46069148,
+      "sha256": "607608b176c0720619fa87dca16456d056950b41a5c7453228b7a0e78d64036f"
+    },
+    "chajajwo-city-buses-verification.aab": {
+      "bytes": 22553544,
+      "sha256": "13bb889b655ff75e3fc69ab64edd7e01b172069e03b8ae5892ff1b5224b78a2f"
+    }
+  },
+  "checks": {
+    "tests": 69,
+    "failures": 0,
+    "lint_errors": 0,
+    "lint_warnings": 51
+  },
+  "native_api": 35,
+  "native_run": "https://github.com/yeongseo03/chargajoe_android/actions/runs/46166971634",
+  "build_run": "https://github.com/yeongseo03/chargajoe_android/actions/runs/46166970545",
+  "viewports": [
+    "402dp / 100% text",
+    "320dp / 130% text"
+  ],
+  "native_city_bus_groups_per_viewport": 6,
+  "native_shuttle_groups": 7,
+  "native_existing_map_groups_per_viewport": 11,
+  "rendered_green_pixel_checks": "passed before/after details and lifecycle recovery",
+  "fixtures": "Synthetic city positions only in androidTest",
+  "live_source_limit": "All three route responses were successful and empty during overnight checks",
+  "crash_buffer_bytes": 0
+}
