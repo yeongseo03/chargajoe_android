@@ -4,6 +4,7 @@
 
 ## 현재 앱
 
+- **스터디룸 예약 시간표**: 홈·검색·도서관 건물 상세에서 공식 시간표를 앱 안으로 엽니다. 관정관은 학교 로그인 후 공식 시스템에서 호실별 시간을 확인하고, 치의학은 공개 신청 캘린더를 표시합니다. 수의학의 시간표 미확인과 농학의 전화 문의는 별도로 안내합니다. [연결 방식과 출처·제한](docs/study-rooms.md)을 참고하세요.
 - **홈·식당 두 탭과 공개 진입**: 최신 iOS의 식당·셔틀 전용 구성을 따릅니다. 이전 계정 우선·다섯 탭 구성을 대체합니다. 기존 계정과 개인 활동 데이터·인증 코드는 보존합니다.
 - **지도**: 전체·식당·편의시설·셔틀, 건물/시설 검색, 내 위치·방향, 확대·축소, 단계별 장소 시트. CU처럼 짧은 브랜드가 무관한 영문 건물명에 걸리지 않습니다.
 - **건물**: 251개 건물, 층별 시설 646건, 공식 사진·층·호실·연구실·지도교수·연구분야, 시설 운영시간·연락처·품목·공식 출처. 건물을 누르면 사진이 있는 화면이 바로 열리며, 시설정보(기본) → 식당·카페·편의시설 → 이용 안내의 세 탭으로 구성합니다. 편의점·약국·은행/ATM을 두 번째 탭에서 볼 수 있고 검색/뒤로가기 상태를 유지합니다.
@@ -34,6 +35,7 @@ JDK 17, Android SDK 36, Gradle wrapper를 사용합니다. 최소 Android API는
 ```sh
 python tools/check_parity.py
 ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug bundleRelease
+adb shell am instrument -w -e scenario studyrooms org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
 adb shell am instrument -w -e scenario parity org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
 adb shell am instrument -w org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner
 adb shell am instrument -w -e scenario city-buses org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner

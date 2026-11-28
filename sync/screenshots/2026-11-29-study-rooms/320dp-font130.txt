@@ -1,0 +1,4 @@
+INSTRUMENTATION_RESULT: checks=[Home action; four source states; operating hours do not imply availability, Public calendar network outcome: 공식 화면 · 01:44 불러옴 · 새로고침으로 갱신, In-app calendar; secure browser settings; offline unknown state; external browser fallback, Kwanjeong opens official HTTPS reservation URL in Custom Tab; no credentials submitted, Library building details and home search link to schedules]
+INSTRUMENTATION_RESULT: limits=Authenticated Kwanjeong room/date selector requires school login; no login or reservation submitted. Official calendars may be unavailable over emulator networking.
+INSTRUMENTATION_RESULT: status=passed
+INSTRUMENTATION_CODE: -1
