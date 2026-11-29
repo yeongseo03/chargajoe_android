@@ -1,5 +1,19 @@
 # Android follows iOS main
 
+## Explicit quest v2 (2026-11-30)
+
+The user requested request-and-reward quests again, with low UI fatigue, as designed
+in docs/quest/README.md. This Android override supersedes the older notes below that
+keep quest screens out of the public launch or treat quests as session-only demos.
+Preserve during iOS synchronization: the home · 퀘스트 · 식당 tabs; the opt-in 퀘스트 map
+filter (quests never mix into 전체); ticket cards with pickup → dropoff; QuestModel's
+p_details header lines ([픽업]/[마감]/[실비]) until quest_create_v2 exists; the runner
+steps (accept → local pickup → quest_submit → requester quest_review); QuestAlerts'
+15-minute polling with nearby alerts off by default, max 3 per day, silent at 23–08 and
+during the user's own classes. Timetable and location never leave the device. Keep
+the existing direct-transfer transaction flow and every quest RPC name. Do not run SQL,
+deploy push servers, or move money; docs/quest/schema-draft.sql is a design draft only.
+
 ## Explicit dining-screen feedback (2026-11-29)
 
 The user selected the first menu-comparison concept: white grouped lists,
