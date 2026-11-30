@@ -25,10 +25,11 @@ public final class ShuttleMapTestRunner extends Instrumentation {
     private long snapshotSequence;
     private File output;
     private final List<String> passed=new ArrayList<>();
-    private boolean mapFeatures,latestParity,studyRooms,cityBuses,diningUi;
+    private boolean mapFeatures,latestParity,studyRooms,cityBuses,diningUi,analytics;
 
-    @Override public void onCreate(Bundle arguments){super.onCreate(arguments);String scenario=arguments==null?"":arguments.getString("scenario","");mapFeatures="maps".equals(scenario);latestParity="parity".equals(scenario);studyRooms="studyrooms".equals(scenario);cityBuses="city-buses".equals(scenario);diningUi="dining".equals(scenario);start();}
+    @Override public void onCreate(Bundle arguments){super.onCreate(arguments);String scenario=arguments==null?"":arguments.getString("scenario","");analytics="analytics".equals(scenario);mapFeatures="maps".equals(scenario);latestParity="parity".equals(scenario);studyRooms="studyrooms".equals(scenario);cityBuses="city-buses".equals(scenario);diningUi="dining".equals(scenario);start();}
     @Override public void onStart(){
+        if(analytics){AnalyticsScenarios.run(this);return;}
         if(diningUi){DiningUiScenarios.run(this);return;}
         if(cityBuses){CityBusScenarios.run(this);return;}
         if(studyRooms){StudyRoomScenarios.run(this);return;}

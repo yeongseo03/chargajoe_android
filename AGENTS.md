@@ -1,5 +1,15 @@
 # Android follows iOS main
 
+## Explicit app analytics (2026-11-30)
+
+The user separately authorized native iOS and Android analytics and the existing
+Supabase operations backend. Preserve opt-in measurement, reachable analytics
+settings, foreground-only duration, account-isolated encrypted retry queues,
+QA/release separation, and atomic optional withdrawal reason capture. This is
+an additive feature overlay, not a baseline iOS sync; do not advance applied.json
+or reintroduce removed public tabs. Never include administrator credentials or
+server read keys in either app. See sync/ANALYTICS.md.
+
 ## Explicit dining-screen feedback (2026-11-29)
 
 The user selected the first menu-comparison concept: white grouped lists,

@@ -38,6 +38,7 @@ final class DiningScreen {
         LinearLayout title=a.column();title.addView(a.text("식당",30,INK,true));a.gap(title,6);
         title.addView(a.text("서울대 관악캠퍼스",13,UiActivity.SUB,false));
         header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        header.addView(a.iconButton(R.drawable.ic_circle_user_round,"찾아줘 설정",UiActivity.SUB,()->AnalyticsSettingsActivity.open(a)),new LinearLayout.LayoutParams(a.dp(48),a.dp(48)));
         header.addView(a.iconButton(R.drawable.ic_search,"식당 검색",UiActivity.SUB,this::focusSearch),new LinearLayout.LayoutParams(a.dp(48),a.dp(48)));
         Button cafes=a.button("카페",0,UiActivity.TEAL,()->BuildingActivity.cafes(a));
         cafes.setTextSize(11);cafes.setPadding(a.dp(8),0,a.dp(8),0);
@@ -47,7 +48,7 @@ final class DiningScreen {
         controls=a.column();controls.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(8));body.addView(controls);
         LinearLayout holder=a.column();search=a.searchField(holder,"식당이나 메뉴 검색",FIELD);holder.removeView(search);
         search.setTextSize(15);search.setHintTextColor(0xFF626A70);search.setPadding(a.dp(14),0,a.dp(12),0);
-        search.addTextChangedListener(QuestScreen.watch(()->{query=search.getText().toString();renderList();}));
+        search.addTextChangedListener(QuestScreen.watch(()->{query=search.getText().toString();if(a.tab.equals("dining"))a.trackScreen(query.isEmpty()?"dining":"search");renderList();}));
         list=a.column();list.setPadding(a.dp(16),0,a.dp(16),a.dp(24));body.addView(list);
         scroll=a.scroll(body);view.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));render();
     }
@@ -170,6 +171,7 @@ final class DiningScreen {
         String previous=null;for(JSONObject m:rows){String unit=m.optString("unit");if(!unit.equals(previous)){a.gap(parent,10);parent.addView(a.text(AppData.stall(unit),12,UiActivity.SUB,true));previous=unit;}menu(parent,m);}
     }
     void detail(AppData.Place p){
+        a.trackScreen("dining_detail");
         LinearLayout c=a.column();c.setPadding(a.dp(20),a.dp(8),a.dp(20),a.dp(20));
         a.note(c,date.format(DateTimeFormatter.ofPattern("M월 d일 (E)",Locale.KOREAN))+" · "+p.building);
         if(DiningMenuPolicy.hidesMenus(p.building)){
@@ -184,7 +186,7 @@ final class DiningScreen {
             a.note(c,"식단 갱신: "+a.dining.dining.optString("generatedAt","오프라인 저장본"));
         }
         a.note(c,"공휴일과 임시 휴무는 매장 안내를 확인하세요.");
-        AlertDialog dialog=a.dialog(p.name,c);
+        AlertDialog dialog=a.dialog(p.name,c);dialog.setOnDismissListener(d->a.trackScreen(query.isEmpty()?a.analyticsScreen():"search"));
         a.action(c,"지도에서 보기",()->{dialog.dismiss();a.showTab("home");a.home.showFood(p);});
         a.action(c,"길찾기",()->{dialog.dismiss();a.home.directions(p.name,p.lat,p.lng);});dialog.show();
     }

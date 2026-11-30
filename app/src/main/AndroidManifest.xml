@@ -18,6 +18,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme">
         <meta-data android:name="com.google.ar.core" android:value="optional" />
+        <activity android:name=".AnalyticsSettingsActivity" android:exported="false" />
         <activity android:name=".BuildingActivity" android:exported="false" android:theme="@style/BuildingSheetTheme" />
         <activity android:name=".StudyRoomsActivity" android:exported="false" />
         <activity android:name=".StudyRoomWebActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />

@@ -56,6 +56,7 @@ public final class MainActivity extends UiActivity {
         if(home!=null)home.destroy();home=null;quests=null;lostFound=null;community=null;restaurants=null;content=null;pages.clear();tabs.clear();campus.quests.clear();pageUser="";
     }
     void showAccount(){
+        trackScreen("auth");
         if(accountDialog!=null)accountDialog.dismiss();preview=false;clearPages();setScreen(accounts.view);accounts.current();accounts.loadPolicies();
     }
     void buildAuthenticated(){
@@ -86,12 +87,15 @@ public final class MainActivity extends UiActivity {
         preview=false;authPending=true;dismissDialogs();LinearLayout loading=page();note(loading,"인증 응답을 확인하고 있어요…");if(home!=null)home.stop();setScreen(loading);
         async(()->{service.callback(value);return true;},ok->{authPending=false;getIntent().setData(null);if(service.ready())buildAuthenticated();else accountChanged();},error->{authPending=false;getIntent().setData(null);if(service.ready()){buildAuthenticated();toast(error);}else{showAccount();accounts.message=error;accounts.render();}});
     }
+    String analyticsScreen(){return content==null?"auth":tab.equals("me")?"profile":tab.equals("dining")?"dining":home!=null&&home.filter==4?"shuttle":home!=null&&home.filter==5?"facilities":"home";}
+    void trackScreen(String name){((ChajajwoApplication)getApplication()).analytics().screen(this,name);}
     void showTab(String next){
         if(!next.equals("home")&&!next.equals("dining")&&!preview&&!service.ready()){auth(()->{});return;}
         if(next.equals("dining"))restaurants();
         if(!next.equals("me")&&!pages.containsKey(next))next="home";
         if(home!=null)home.stop();
         tab=next;if(next.equals("me"))drawMe();
+        trackScreen(analyticsScreen());
         for(Map.Entry<String,View> p:pages.entrySet())p.getValue().setVisibility(p.getKey().equals(next)?View.VISIBLE:View.GONE);
         for(Map.Entry<String,Button> p:tabs.entrySet()){boolean selected=p.getKey().equals(next);int color=selected?(next.equals("dining")?DiningScreen.ACCENT:TEAL):SUB;p.getValue().setTextColor(color);p.getValue().setSelected(selected);p.getValue().getCompoundDrawables()[1].setTint(color);}
         View shown=pages.get(next);shown.setAlpha(.5f);shown.animate().alpha(1).setDuration(140).start();
@@ -148,10 +152,17 @@ public final class MainActivity extends UiActivity {
             });
             groupRow(c,"차단한 회원 · 정보 기여",R.drawable.ic_clipboard_check,()->community.profile());
             groupRow(c,"로그아웃",0,()->async(()->{service.signOut();return true;},ok->accountChanged()));
-            groupRow(c,"찾아줘 계정 삭제",0,()->confirm("계정을 영구 삭제할까요?","iOS와 공유하는 로그인 계정과 연결된 서버 데이터에 적용됩니다.",()->async(()->{service.deleteAccount();return true;},ok->{accountChanged();toast("계정을 삭제했어요");})));
+            groupRow(c,"찾아줘 계정 삭제",0,this::withdrawalReason);
         }else groupRow(c,"로그인 / 회원가입",R.drawable.ic_circle_user_round,()->auth(()->accountSettings()));
 
         gap(c,20);groupRow(c,"개인정보처리방침",0,()->accounts.policy(accounts.findPolicy("privacy")));groupRow(c,"이용약관",0,()->accounts.policy(accounts.findPolicy("terms")));accountDialog=dialog("닉네임·계정 관리",c);accountDialog.show();
+    }
+    void withdrawalReason(){
+        final String[] codes={"not_provided","not_useful","inaccurate","difficult","privacy","alternative","other"};
+        final String[] labels={"선택하지 않음","원하는 정보가 없어요","정보가 정확하지 않아요","사용하기 어려워요","개인정보가 걱정돼요","다른 서비스를 이용해요","기타"};
+        final int[] selected={0};
+        new AlertDialog.Builder(this).setTitle("탈퇴 사유 (선택)").setSingleChoiceItems(labels,0,(d,w)->selected[0]=w)
+            .setNegativeButton("취소",null).setPositiveButton("다음",(d,w)->confirm("계정을 영구 삭제할까요?","로그인 계정과 연결된 서버 데이터가 삭제됩니다. 선택한 사유는 계정과 연결하지 않는 통계로 남습니다.",()->async(()->{service.deleteAccount(codes[selected[0]]);return true;},ok->{accountChanged();toast("계정을 삭제했어요");}))).show();
     }
     void refreshDining(){
         if(System.currentTimeMillis()-fetchedDining<600000)return;
