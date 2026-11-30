@@ -4,6 +4,8 @@ import android.app.Application;
 import com.kakao.vectormap.KakaoMapSdk;
 
 public final class ChajajwoApplication extends Application {
+    private AppAnalytics analytics;
+    synchronized AppAnalytics analytics(){if(analytics==null)analytics=new AppAnalytics(this,account());return analytics;}
     private SupabaseApi account;
     synchronized SupabaseApi account(){if(account==null)account=new SupabaseApi(this);return account;}
     private CampusData campus;
@@ -16,6 +18,7 @@ public final class ChajajwoApplication extends Application {
     @Override public void onCreate() {
         super.onCreate();
         RetiredVisitReminders.clear(this);
+        analytics();
         if (!BuildConfig.KAKAO_NATIVE_KEY.isEmpty()) KakaoMapSdk.init(this, BuildConfig.KAKAO_NATIVE_KEY);
     }
 }

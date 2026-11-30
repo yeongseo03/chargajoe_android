@@ -1,0 +1,7 @@
+{
+  "authorized_at": "2026-11-30",
+  "replaced_rpcs": { "account_delete": "analytics_account_delete" },
+  "required_rpcs": ["analytics_ingest", "analytics_account_delete"],
+  "native_features": ["AnalyticsState.java", "AppAnalytics.java", "AnalyticsSettingsActivity.java"],
+  "backend_migration": "202611300003_native_analytics.sql"
+}

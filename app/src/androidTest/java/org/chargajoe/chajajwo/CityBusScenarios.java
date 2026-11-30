@@ -37,9 +37,14 @@ final class CityBusScenarios {
             home=activity.home;require(home!=null&&value(()->get(home,"map")!=null),"Native Kakao map ready");
             test.runOnMainSync(()->{home.chooseFilter(4);disableNetwork();});SystemClock.sleep(1200);capture("01-live-source-status");
             test.runOnMainSync(()->{
+                // The live daytime feed may already contain real vehicles. Keep the
+                // screenshot above, then isolate synthetic assertions from live state.
+                Map<String,CityBusState> routes=states();
+                for(String key:new ArrayList<>(routes.keySet()))routes.put(key,new CityBusState(routes.get(key).route));
+                home.renderCityBuses();
                 for(CityBusState state:states().values())apply(state,37.460+(state.route.number.equals("5516")?.004:state.route.number.equals("5513")?-.004:0),126.952,0);
             });SystemClock.sleep(1000);
-            Map<String,Label> original=value(()->new HashMap<>(labels()));require(original.size()==3,"Three numbered city bus labels appear immediately");
+            Map<String,Label> original=value(()->new HashMap<>(labels()));require(original.size()==3,"Exactly three isolated numbered city bus labels appear immediately");
             test.runOnMainSync(()->{
                 for(CityBusState state:states().values()){
                     Bitmap icon=home.cityBusIcon(state.route.number);require(icon.getPixel(icon.getWidth()/2,home.a.dp(5))==CityBusFeed.GREEN,"Green city bus icon");

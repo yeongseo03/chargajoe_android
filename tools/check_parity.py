@@ -69,8 +69,16 @@ def main():
         required.update(feature["required_rpcs"])
         for name in feature["native_features"]:
             assert (ROOT / "app/src/main/java/org/chargajoe/chajajwo" / name).is_file(), name
+    analytics_path = ROOT / "sync/analytics-feature.json"
+    if analytics_path.exists():
+        analytics = json.loads(analytics_path.read_text(encoding="utf-8"))
+        for old, new in analytics["replaced_rpcs"].items():
+            required.discard(old); required.add(new)
+        required.update(analytics["required_rpcs"])
+        for name in analytics["native_features"]:
+            assert (ROOT / "app/src/main/java/org/chargajoe/chajajwo" / name).is_file(), name
     native = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "app/src/main/java").rglob("*.java"))
-    missing = required - set(re.findall(r'"((?:community|lf|account|quest)_[a-z_]+)"', native))
+    missing = required - set(re.findall(r'"((?:community|lf|account|quest|analytics)_[a-z_]+)"', native))
     assert not missing, f"Missing iOS RPCs: {sorted(missing)}"
     assert "/rest/v1/found_items" not in native and "/rest/v1/lost_cases" not in native
     assert "npbigfqpfokecdgryusm" not in (ROOT / "gradle.properties").read_text(encoding="utf-8")

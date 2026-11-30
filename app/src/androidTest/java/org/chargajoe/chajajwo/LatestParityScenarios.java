@@ -61,7 +61,7 @@ final class LatestParityScenarios {
     }
     void buttons(View v,List<Button> out){if(v instanceof Button)out.add((Button)v);if(v instanceof ViewGroup)for(int n=0;n<((ViewGroup)v).getChildCount();n++)buttons(((ViewGroup)v).getChildAt(n),out);}
     boolean photo(View v){if(v instanceof ImageView&&v.getContentDescription()!=null&&v.getContentDescription().toString().contains("공식 건물 사진"))return ((ImageView)v).getDrawable()!=null;if(v instanceof ViewGroup)for(int n=0;n<((ViewGroup)v).getChildCount();n++)if(photo(((ViewGroup)v).getChildAt(n)))return true;return false;}
-    Activity start(Class<? extends Activity> type,Intent extra){Intent i=new Intent(test.getTargetContext(),type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);i.putExtras(extra);i.addFlags(extra.getFlags());Activity a=test.startActivitySync(i);test.waitForIdleSync();return a;}
+    Activity start(Class<? extends Activity> type,Intent extra){Intent i=new Intent(test.getTargetContext(),type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);i.putExtras(extra);i.putExtra("preview_content",true);i.addFlags(extra.getFlags());Activity a=test.startActivitySync(i);test.waitForIdleSync();return a;}
     interface Check{boolean ok()throws Exception;}
     void waitFor(Check c,long timeout,String label)throws Exception{long end=SystemClock.elapsedRealtime()+timeout;while(SystemClock.elapsedRealtime()<end){if(onMainValue(()->{try{return c.ok();}catch(Exception e){throw new RuntimeException(e);}}))return;SystemClock.sleep(200);}throw new AssertionError(label);}
     void require(boolean value,String label){if(!value)throw new AssertionError(label);}

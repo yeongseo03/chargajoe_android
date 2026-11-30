@@ -15,7 +15,7 @@ if (kakaoKey && !(kakaoKey ==~ /[0-9a-fA-F]{32}/)) {
 }
 def supabaseUrl = iosDefaults.getProperty('SUPABASE_URL')
 def supabasePublishableKey = iosDefaults.getProperty('SUPABASE_PUBLISHABLE_KEY')
-def privacyUrl = providers.gradleProperty('PRIVACY_URL').orElse('https://chajajwo-web-mu.vercel.app/android-privacy.html').get()
+def privacyUrl = providers.gradleProperty('PRIVACY_URL').orElse('https://chargajoe-operations.vercel.app/privacy').get()
 def termsUrl = providers.gradleProperty('TERMS_URL').orElse('https://chajajwo-web-mu.vercel.app/android-terms.html').get()
 def enableSignup = providers.gradleProperty('ENABLE_SIGNUP').orElse('true').get() == 'true'
 def signingStorePath = providers.environmentVariable('SIGNING_STORE_FILE').orElse('').get()
@@ -34,8 +34,8 @@ android {
         // Kakao Maps ships ARM libraries. Keep ARCore from selecting an x86-only
         // install that cannot load Kakao's native library (including ARM bridge QA).
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
-        versionCode 5
-        versionName '1.1.2'
+        versionCode 6
+        versionName '1.1.3'
         testInstrumentationRunner 'org.chargajoe.chajajwo.ShuttleMapTestRunner'
         buildConfigField 'String', 'KAKAO_NATIVE_KEY', '"' + kakaoKey.replace('"', '') + '"'
         buildConfigField 'String', 'SUPABASE_URL', '"' + supabaseUrl.replace('"', '') + '"'

@@ -805,3 +805,40 @@ boot attempts were unsuccessful under host resource constraints; no local
 API 36 native success is claimed. No Play release was uploaded.
 See [CITY-BUSES.md](CITY-BUSES.md) and the screenshots/transcripts under
 [screenshots/2026-11-29-city-buses](screenshots/2026-11-29-city-buses).
+
+
+# Native analytics overlay — 2026-11-30
+
+Implemented on codex/native-analytics-20261130, runtime source through f59eac2.
+This additive overlay does not advance the iOS main applied/upstream markers.
+
+Passed: check_parity.py; all 83 unit tests; assembleDebug,
+assembleDebugAndroidTest, lintDebug (zero errors), bundleRelease, assembleRelease.
+Native API 35 run 46363368082 passed analytics, parity/building, dining,
+studyrooms and city-buses at 402dp and 320dp/font 1.3, plus shuttle regression.
+https://github.com/yeongseo03/chargajoe_android/actions/runs/46363368082
+
+The actual native consent flow declines without creating an ID/event, opts in
+from reachable public settings, navigates home/dining/search, excludes background
+time, receives live Supabase acknowledgements and purges queue/ID on opt-out.
+Each initial native run acknowledged 11 events. The operations web displayed 14
+screen views, 12 foreground seconds and 2 sessions in QA scope across two runs;
+subsequent checks append more QA traffic. Production metrics exclude these rows.
+
+City-bus QA originally assumed the live source was empty. The daytime source
+had real 5511/5516/5513 vehicles before test injection; test-only states are now
+reset after the live capture, so the three synthetic assertions are isolated.
+No production bus, map, source expiry or filtering behavior was changed by that fix.
+
+Release 1.1.3(6) APK/AAB reuse the previous upload certificate. Strict jarsigner,
+apksigner, bundletool manifest/validate, 16KB ELF load alignment and APK zipalign
+passed. Outputs and checksums are outside Git at output/android-analytics-20261130.
+AGP reports NO_VALID_GIT_FOUND in the worktree VCS metadata; release-report.json
+records the clean source commit and exact artifact hashes separately.
+
+No real user's account was deleted. Atomic withdrawal success/failure and
+anonymization were verified in the operations project's PostgreSQL tests, and
+the production RPC was checked against the existing account_delete definition.
+No Google Play upload or rollout occurred. Existing store installations require
+an update before they collect. Physical-device AR/GPS field testing and store
+acceptance are not certified by emulator/packaging checks.

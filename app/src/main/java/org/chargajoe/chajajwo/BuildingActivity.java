@@ -13,8 +13,8 @@ import org.json.*;
 public final class BuildingActivity extends UiActivity {
     static final int GREEN=0xFF00866B,MINT=0xFFE5F5EF,CANVAS=0xFFF8FAF9;
     PlaceDirectory directory;JSONObject building;AppData dining;CampusPlanner planner;
-    private static final class PageState {final Runnable render;final View root;final LinearLayout body;final boolean hub;PageState(Runnable r,View v,LinearLayout b,boolean h){render=r;root=v;body=b;hub=h;}}
-    private final Deque<PageState> history=new ArrayDeque<>();private View screenRoot;private boolean currentHub;
+    private static final class PageState {final Runnable render;final View root;final LinearLayout body;final boolean hub;final String analytics;PageState(Runnable r,View v,LinearLayout b,boolean h,String a){render=r;root=v;body=b;hub=h;analytics=a;}}
+    private final Deque<PageState> history=new ArrayDeque<>();private View screenRoot;private boolean currentHub;private String analyticsCode="building";
     private Runnable current;private LinearLayout body;private int hubTab;private String category,floor;
     static void open(Context c,JSONObject b){open(c,b,null,null);}
     static void open(Context c,JSONObject b,String category,String amenity){Intent i=new Intent(c,BuildingActivity.class).putExtra("building",b.optString("id"));if(category!=null)i.putExtra("category",category);if(amenity!=null)i.putExtra("amenity",amenity);c.startActivity(i);}
@@ -23,8 +23,9 @@ public final class BuildingActivity extends UiActivity {
         if(getIntent().getBooleanExtra("cafes",false)){show(this::cafes,false);return;}if(building==null){finish();return;}show(this::hub,false);
         String id=getIntent().getStringExtra("amenity");if(id!=null)for(PlaceDirectory.Amenity a:directory.amenities)if(a.id().equals(id)){show(()->amenity(a),true);break;}
     }
-    void show(Runnable page,boolean push){if(push&&current!=null&&screenRoot!=null)history.push(new PageState(current,screenRoot,body,currentHub));current=page;page.run();}
-    LinearLayout screen(String title){currentHub=false;LinearLayout root=column();root.setBackgroundColor(CANVAS);toolbar(root,title,iconButton(R.drawable.ic_chevron_left,"뒤로",GREEN,this::goBack),iconButton(R.drawable.ic_x,"건물 정보 닫기",SUB,this::finish));body=column();body.setPadding(dp(18),dp(10),dp(18),dp(28));body.setBackgroundColor(CANVAS);root.addView(scroll(body),new LinearLayout.LayoutParams(-1,0,1));insetScreen(root);screenRoot=((ViewGroup)findViewById(android.R.id.content)).getChildAt(0);configureSheet(root);return body;}
+    void show(Runnable page,boolean push){if(push&&current!=null&&screenRoot!=null)history.push(new PageState(current,screenRoot,body,currentHub,analyticsCode));current=page;page.run();}
+    void track(String code){analyticsCode=code;((ChajajwoApplication)getApplication()).analytics().screen(this,code);}
+    LinearLayout screen(String title){track(title.equals("교내 카페")?"cafes":title.equals("카페 메뉴")||title.equals("메뉴 상세")?"cafe_detail":title.contains("시설")||title.contains("공간")?"facilities":"building");currentHub=false;LinearLayout root=column();root.setBackgroundColor(CANVAS);toolbar(root,title,iconButton(R.drawable.ic_chevron_left,"뒤로",GREEN,this::goBack),iconButton(R.drawable.ic_x,"건물 정보 닫기",SUB,this::finish));body=column();body.setPadding(dp(18),dp(10),dp(18),dp(28));body.setBackgroundColor(CANVAS);root.addView(scroll(body),new LinearLayout.LayoutParams(-1,0,1));insetScreen(root);screenRoot=((ViewGroup)findViewById(android.R.id.content)).getChildAt(0);configureSheet(root);return body;}
     private boolean expanded;
     void configureSheet(LinearLayout root){
         boolean full=getIntent().getBooleanExtra("cafes",false)||getIntent().hasExtra("category")||getIntent().hasExtra("amenity");
@@ -32,7 +33,7 @@ public final class BuildingActivity extends UiActivity {
         int available=getResources().getDisplayMetrics().heightPixels;getWindow().setLayout(-1,expanded?-1:(int)(available*.68));root.setBackground(shape(CANVAS,28));root.setClipToOutline(true);
         final float[] down={0};root.getChildAt(0).setOnTouchListener((v,event)->{if(event.getAction()==MotionEvent.ACTION_DOWN)down[0]=event.getRawY();if(event.getAction()==MotionEvent.ACTION_UP){float delta=event.getRawY()-down[0];if(Math.abs(delta)>dp(35)){if(delta<0){expanded=true;getWindow().setLayout(-1,-1);}else if(expanded&&!full){expanded=false;getWindow().setLayout(-1,(int)(available*.68));}else finish();return true;}v.performClick();}return true;});
     }
-    void goBack(){if(history.isEmpty())finish();else{PageState previous=history.pop();current=previous.render;body=previous.body;currentHub=previous.hub;screenRoot=previous.root;if(screenRoot.getParent() instanceof ViewGroup)((ViewGroup)screenRoot.getParent()).removeView(screenRoot);setContentView(screenRoot);}}
+    void goBack(){if(history.isEmpty())finish();else{PageState previous=history.pop();current=previous.render;body=previous.body;currentHub=previous.hub;screenRoot=previous.root;if(screenRoot.getParent() instanceof ViewGroup)((ViewGroup)screenRoot.getParent()).removeView(screenRoot);setContentView(screenRoot);track(previous.analytics);}}
     @android.annotation.SuppressLint("GestureBackNavigation") // API 33+ uses the callback registered in onCreate.
     @Override public void onBackPressed(){goBack();}
     LinearLayout surface(LinearLayout p){LinearLayout c=card(p);c.setBackground(shape(WHITE,18));return c;}
@@ -50,7 +51,7 @@ public final class BuildingActivity extends UiActivity {
     }
     void hub(){screen("");currentHub=true;LinearLayout header=row();LinearLayout labels=column();labels.addView(text(building.optString("name"),24,INK,true));paragraph(labels,BuildingCatalog.numberLabel(building)+" · "+PlaceDirectory.first(PlaceDirectory.str(building.optJSONObject("details"),"category"),"캠퍼스 공간"));paragraph(labels,PlaceDirectory.str(building.optJSONObject("details"),"englishName"));header.addView(labels,new LinearLayout.LayoutParams(0,-2,1));Button star=iconButton(planner.favorite(building)?R.drawable.ic_star_filled:R.drawable.ic_star,planner.favorite(building)?"즐겨찾기 해제":"즐겨찾기 추가",GREEN,()->{planner.toggleFavorite(building);hub();});star.setBackground(shape(MINT,24));star.setSelected(planner.favorite(building));header.addView(star,new LinearLayout.LayoutParams(dp(44),dp(44)));body.addView(header);hero(body,168);gap(body,14);
         Button directions=button("길찾기     ›",MINT,GREEN,()->route(building,building.optString("name")));directions.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);leadingIcon(directions,R.drawable.ic_navigation,24,GREEN);body.addView(directions,new LinearLayout.LayoutParams(-1,dp(58)));gap(body,12);hubTabs();gap(body,8);
-        if(hubTab==0)facilities();else if(hubTab==1)food();else hubGuide();
+        if(hubTab==0)facilities();else if(hubTab==1)food();else hubGuide();track(hubTab<2?"facilities":"building");
     }
     void hubTabs(){
         LinearLayout row=row();String[] names={"시설정보","식당·카페·편의시설","이용 안내"};

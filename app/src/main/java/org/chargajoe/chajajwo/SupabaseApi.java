@@ -11,6 +11,9 @@ final class SupabaseApi {
  private final String baseUrl=BuildConfig.SUPABASE_URL.replaceAll("/+$",""),publishableKey=BuildConfig.SUPABASE_PUBLISHABLE_KEY;
  private volatile String accessToken="",refreshToken="",userId="",email="";private volatile long expiresAt,epoch;private volatile boolean recovery;
  private volatile JSONObject profile,details;private volatile JSONArray policies;private volatile boolean policiesVerified;private volatile Runnable clearedListener;
+ static final String ANALYTICS_INGEST="analytics_ingest",ANALYTICS_DELETE="analytics_account_delete";
+ volatile Runnable analyticsIdentityListener;
+ private void notifyAnalytics(){Runnable listener=analyticsIdentityListener;if(listener!=null)listener.run();}
  SupabaseApi(Context c){
   vault=new SessionVault(c);try{policies=new JSONArray(CampusData.read(c,"account-policies.json"));}catch(Exception ignored){policies=new JSONArray();}
   JSONObject s=vault.read(SESSION);if(s!=null&&baseUrl.equals(s.optString("server"))){accessToken=s.optString("access");refreshToken=s.optString("refresh");userId=s.optString("user");email=s.optString("email");expiresAt=s.optLong("expires");recovery=s.optBoolean("recovery");}
@@ -80,15 +83,29 @@ final class SupabaseApi {
   return new JSONTokener(request("POST","/rest/v1/rpc/"+name,body,auth)).nextValue();
  }
  synchronized JSONArray array(String name,JSONObject body,boolean auth)throws Exception{Object r=rpc(name,body,auth);if(!(r instanceof JSONArray))throw new IllegalStateException("목록 응답을 확인할 수 없어요.");return (JSONArray)r;}
- synchronized void deleteAccount()throws Exception{rpc("account_delete",CampusData.params("p_confirm","찾아줘 계정 삭제"));clearSession();}
+ synchronized void deleteAccount()throws Exception{deleteAccount("not_provided");}
+ synchronized void deleteAccount(String reason)throws Exception{request("POST","/rest/v1/rpc/"+ANALYTICS_DELETE,CampusData.params("p_confirm","찾아줘 계정 삭제","p_reason",reason),true);clearSession();}
+ enum AnalyticsDelivery{ACCEPTED,RETRY,DROP}
+ synchronized AnalyticsDelivery analyticsIngest(JSONArray events,String expectedOwner){
+  if(!expectedOwner.equals(userId))return AnalyticsDelivery.DROP;
+  try{
+   if(!expectedOwner.isEmpty())refreshIfNeeded();if(!expectedOwner.equals(userId))return AnalyticsDelivery.DROP;
+   JSONObject body=new JSONObject().put("p_events",events);
+   try{raw("POST","/rest/v1/rpc/"+ANALYTICS_INGEST,body,expectedOwner.isEmpty()?"":accessToken);}
+   catch(HttpFailure failure){if(failure.status!=401||expectedOwner.isEmpty())throw failure;expiresAt=0;refreshIfNeeded();if(!expectedOwner.equals(userId))return AnalyticsDelivery.DROP;raw("POST","/rest/v1/rpc/"+ANALYTICS_INGEST,body,accessToken);}
+   return AnalyticsDelivery.ACCEPTED;
+  }
+  catch(HttpFailure e){return e.status==400||e.status==422?AnalyticsDelivery.DROP:AnalyticsDelivery.RETRY;}
+  catch(Exception ignored){return AnalyticsDelivery.RETRY;}
+ }
  synchronized void signOut(){String old=accessToken;clearSession();try{if(!old.isEmpty())raw("POST","/auth/v1/logout",new JSONObject(),old);}catch(Exception ignored){}}
  private void acceptSession(JSONObject r)throws Exception{
   JSONObject u=r.optJSONObject("user");if(u==null||!AuthContract.uuid(u.optString("id"))||r.optString("access_token").isEmpty()||r.optString("refresh_token").isEmpty())throw new IllegalStateException("로그인 응답을 확인할 수 없어요.");
   String next=u.getString("id");if(!next.equals(userId)){epoch++;profile=null;details=null;}
-  accessToken=r.getString("access_token");refreshToken=r.getString("refresh_token");userId=next;email=u.isNull("email")?"":u.optString("email");expiresAt=System.currentTimeMillis()+Math.max(60,r.optLong("expires_in",3600))*1000;persist();
+  accessToken=r.getString("access_token");refreshToken=r.getString("refresh_token");userId=next;email=u.isNull("email")?"":u.optString("email");expiresAt=System.currentTimeMillis()+Math.max(60,r.optLong("expires_in",3600))*1000;persist();notifyAnalytics();
  }
  private void persist()throws Exception{vault.save(SESSION,new JSONObject().put("access",accessToken).put("refresh",refreshToken).put("user",userId).put("email",email).put("expires",expiresAt).put("server",baseUrl).put("recovery",recovery));}
- private void clearSession(){epoch++;accessToken="";refreshToken="";userId="";email="";expiresAt=0;recovery=false;profile=null;details=null;vault.clear(SESSION);vault.clear(FLOW);if(clearedListener!=null)clearedListener.run();}
+ private void clearSession(){epoch++;accessToken="";refreshToken="";userId="";email="";expiresAt=0;recovery=false;profile=null;details=null;vault.clear(SESSION);vault.clear(FLOW);notifyAnalytics();if(clearedListener!=null)clearedListener.run();}
  private void refreshIfNeeded()throws Exception{
   if(refreshToken.isEmpty())throw new IllegalStateException("로그인이 필요해요.");if(!accessToken.isEmpty()&&System.currentTimeMillis()<expiresAt-60000)return;
   try{acceptSession(new JSONObject(raw("POST","/auth/v1/token?grant_type=refresh_token",new JSONObject().put("refresh_token",refreshToken),"")));}
