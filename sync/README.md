@@ -1,5 +1,10 @@
 # iOS main → Android
 
+The explicit 2026-11-30 analytics overlay is tracked in analytics-feature.json
+and ANALYTICS.md. Preserve its consent/settings, encrypted identity-isolated
+queue, QA/production separation and atomic optional withdrawal contract.
+
+
 The 2026-11-29 user feedback is an explicit Android override: no task/reminder,
 upcoming-task, space-recommendation or visit-time-recommendation UI. Building taps
 open the photo hub directly. Its tabs are 시설정보 (default), 식당·카페·편의시설,

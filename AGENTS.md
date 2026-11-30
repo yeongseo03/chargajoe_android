@@ -9,6 +9,8 @@ QA/release separation, and atomic optional withdrawal reason capture. This is
 an additive feature overlay, not a baseline iOS sync; do not advance applied.json
 or reintroduce removed public tabs. Never include administrator credentials or
 server read keys in either app. See sync/ANALYTICS.md.
+The latest locally prepared signed release is 1.1.3 (version code 6); no Play
+upload was performed. Do not downgrade this metadata during future syncs.
 
 ## Explicit dining-screen feedback (2026-11-29)
 
