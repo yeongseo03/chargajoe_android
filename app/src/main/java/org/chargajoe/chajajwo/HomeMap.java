@@ -283,7 +283,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
                 new AlertDialog.Builder(a).setTitle("이 장소의 퀘스트 "+group.size()+"개").setItems(titles,(d,index)->questPreview(group.get(index))).show();return;
             }questPreview(group.get(0));return;
         }
-        if(id.startsWith("food:")){food=a.dining.place(id.substring(5));selectedKind="food";selected=null;}
+        if(id.startsWith("food:")){food=a.dining.place(id.substring(5));selectedKind="food";selected=null;a.trackScreen("dining_detail");}
         else {selected=records.get(id);selectedKind=id.startsWith("stop:")?"stop":"lost";}
         detent=1;renderSheet();refreshMarkers();
     }
@@ -319,7 +319,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
         else{selected=null;food=null;selectedKind="";selectedId="";detent=0;renderSheet();refreshMarkers();}
     }
     void questPreview(JSONObject q){selected=q;selectedKind="quest";selectedId="quest:"+q.optString("id")+"-";detent=1;renderSheet();refreshMarkers();}
-    void showFood(AppData.Place place){food=place;selected=null;selectedKind="food";selectedId="food:"+place.id;filter=0;lostOnly=false;detent=1;focus(place.lat,place.lng);renderSheet();refreshMarkers();}
+    void showFood(AppData.Place place){a.trackScreen("dining_detail");food=place;selected=null;selectedKind="food";selectedId="food:"+place.id;filter=0;lostOnly=false;detent=1;focus(place.lat,place.lng);renderSheet();refreshMarkers();}
     void renderSheet(){
         shuttleText=null;cityBusText=null;sheet.removeAllViews();sheet.setPadding(a.dp(18),0,a.dp(18),a.dp(8));
         FrameLayout.LayoutParams sp=(FrameLayout.LayoutParams)sheet.getLayoutParams();sp.setMargins(0,0,0,0);
@@ -395,7 +395,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
             map.getLogo().setPosition(MapGravity.LEFT|MapGravity.BOTTOM,a.dp(10),inset?a.dp(16):lp.bottomMargin);layoutMarkers();
         }
     }
-    boolean closeSheet(){boolean was=detent>0||!selectedKind.isEmpty()||lostOnly,preserve=selectedKind.equals("building");selected=null;food=null;selectedKind="";selectedId="";if(!preserve){lostOnly=false;filter=0;}detent=0;if(filter==5){filter=0;amenityKind=null;}renderSheet();refreshMarkers();restartShuttle();return was;}
+    boolean closeSheet(){boolean was=detent>0||!selectedKind.isEmpty()||lostOnly,preserve=selectedKind.equals("building");selected=null;food=null;selectedKind="";selectedId="";if(!preserve){lostOnly=false;filter=0;}detent=0;if(filter==5){filter=0;amenityKind=null;}renderSheet();refreshMarkers();restartShuttle();a.trackScreen(a.analyticsScreen());return was;}
     void zoom(int delta){if(map!=null)map.moveCamera(CameraUpdateFactory.zoomTo(Math.max(10,Math.min(21,map.getZoomLevel()+delta))));}
     void focus(double lat,double lng){if(map!=null)map.moveCamera(CameraUpdateFactory.newCenterPosition(LatLng.from(lat,lng),18));}
     void directions(String title,double lat,double lng){DirectionsActivity.open(a,DirectionsURL.destination(title,lat,lng),title);}
