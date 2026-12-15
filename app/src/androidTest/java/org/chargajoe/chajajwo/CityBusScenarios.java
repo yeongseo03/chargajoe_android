@@ -64,7 +64,7 @@ final class CityBusScenarios {
                 }
             });SystemClock.sleep(300);require(value(()->labels().isEmpty()),"Expired positions removed");capture("04-expired-no-fake-positions");checks.add("Expired observations disappear without fabricated fallback vehicles");
             test.runOnMainSync(()->{for(CityBusState state:states().values())apply(state,37.460+(state.route.number.equals("5516")?.004:state.route.number.equals("5513")?-.004:0),126.952,0);});SystemClock.sleep(400);require(value(()->labels().size()==3),"Fresh observations recover");capture("05-recovered");checks.add("All routes recover on independent fresh observations");
-            result.putString("status","passed");result.putStringArrayList("checks",checks);result.putString("screenshots",output.getAbsolutePath());result.putString("limits","Native UI uses test-only synthetic coordinates; live 5511/5516/5513 feeds were empty during overnight verification.");
+            result.putString("status","passed");result.putStringArrayList("checks",checks);result.putString("screenshots",output.getAbsolutePath());result.putString("limits","Marker replay uses test-only coordinates. The initial live capture depends on current service.");
         }catch(Throwable e){result.putString("status","failed");result.putString("error",android.util.Log.getStackTraceString(e));android.util.Log.e("CityBusQA","Native verification failed",e);}
         test.finish("passed".equals(result.getString("status"))?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);
     }

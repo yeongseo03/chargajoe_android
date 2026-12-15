@@ -1,3 +1,36 @@
+# AR game and campus quests — 2026-12-15
+
+Compared iOS main `fd02da6dbbd7f174b402d6c5eb49243b0c5f5516` with the Android
+reference. The AR game, landmark rules and target image group have the same
+source as the pinned AR reference. The Android Game tab connects the existing
+treasure game to quest requests, map pins, result submission and timetable
+recommendations. The recommendation uses Seoul time and estimates distance
+between buildings from the user's locally saved classes. AR visit results return
+to the quest detail and leave submission and review as explicit actions.
+
+`check_parity.py`, 79 unit tests, the debug and test APK builds, lint (0 errors,
+55 warnings) and the release bundle passed. [GitHub Android build](https://github.com/yeongseo03/chargajoe_android/actions/runs/49564789997)
+passed on application commit `c14f116dced37753d8e87622c93a2df0b3c769a7`.
+The final app APK SHA-256 is
+`ed394e84afc9241ea8b0d0f2f9d9484966568a03a12deab885b75526a8860b3c`.
+The existing registered Android development certificate was verified.
+
+Native API 36 checks passed for quest game at 402dp and 320dp/130%, regular
+parity including the original AR fallback and treasure discovery, and study
+rooms at 320dp/130%. City buses passed at both sizes after isolating the three
+test vehicles from 21 previously loaded live labels. That correction affected
+instrumentation only. The APK hash stayed identical. The crash buffer was empty
+and the game screens were visually reviewed at both widths.
+
+The public `quest_feed` read returned HTTP 200 with zero entries. Native quest
+flows used a test fixture for recommendations, map selection and near/far AR
+entry, and checked the guest sign-in gate. Signed-in production requests, result
+submission and review require an authorized account and were not exercised.
+Physical ARCore tracking and real GPS were not tested. The AR visit is optional
+and has no effect on quest status or the original treasure collection.
+
+---
+
 # Integrated Android verification — 2026-11-29
 
 All four requested changes are combined in one application: direct building-photo

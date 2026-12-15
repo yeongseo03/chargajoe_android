@@ -4,9 +4,9 @@
 
 ## 설치용 APK
 
-[2026-11-29 통합 APK 다운로드](https://github.com/yeongseo03/chargajoe_android/releases/download/android-integrated-20261129/chargajoe-android-integrated-20261129.apk) · Android 8.0 이상, ARM64/ARMv7, 기존 등록 개발 서명.
+[2026-12-15 AR 게임·캠퍼스 퀘스트 APK 다운로드](https://github.com/yeongseo03/chargajoe_android/releases/download/android-ar-quests-20261215/chargajoe-android-ar-quests-20261215.apk) · Android 8.0 이상, ARM64/ARMv7, 기존 등록 개발 서명.
 비공개 저장소이므로 GitHub에서 이 저장소에 접근 가능한 계정으로 로그인해야 내려받을 수 있습니다.
-건물 피드백·식당 UI·시내버스·스터디룸 작업을 함께 포함합니다. 75개 단위 테스트와 9개 로컬 실행 검증, GitHub 빌드·통합 기기 검증을 통과했습니다. [검증 기록과 제한](sync/VERIFICATION.md)을 확인하세요.
+하단 게임 탭에서 AR 보물찾기와 캠퍼스 퀘스트를 엽니다. 79개 단위 테스트와 두 화면 크기의 게임 실행 검증을 통과했습니다. [검증 기록과 제한](sync/VERIFICATION.md)을 확인하세요.
 
 ## 현재 앱
 
