@@ -51,9 +51,11 @@ public final class DirectionsActivity extends UiActivity {
         super.onCreate(saved);initial=DirectionsURL.inApp(getIntent().getStringExtra("url"));if(initial==null){finish();return;}
         previousCookieAcceptance=CookieManager.getInstance().acceptCookie();CookieManager.getInstance().setAcceptCookie(false);
         LinearLayout shell=column();insetScreen(shell);LinearLayout bar=row();bar.setPadding(dp(6),0,dp(6),0);
-        back=iconButton(R.drawable.ic_chevron_left,"길찾기 뒤로 가기",TEAL,this::navigateBack);bar.addView(back,new LinearLayout.LayoutParams(dp(44),dp(48)));
-        LinearLayout titles=column();titles.addView(text("길찾기",17,INK,true));TextView subtitle=text(getIntent().getStringExtra("title"),11,SUB,false);subtitle.setSingleLine(true);subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);titles.addView(subtitle);bar.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
-        bar.addView(button("새로고침",this::reload),new LinearLayout.LayoutParams(-2,dp(48)));bar.addView(button("닫기",this::finish),new LinearLayout.LayoutParams(-2,dp(48)));shell.addView(bar);
+        back=iconButton(R.drawable.ic_chevron_left,"길찾기 뒤로 가기",TEAL,this::navigateBack);bar.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        LinearLayout titles=column();titles.setPadding(0,dp(6),0,dp(6));TextView title=text("길찾기",17,INK,true);markHeading(title);titles.addView(title);
+        TextView subtitle=text(getIntent().getStringExtra("title"),12,SUB,false);subtitle.setMaxLines(2);subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);titles.addView(subtitle);bar.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
+        bar.addView(iconButton(R.drawable.ic_refresh_cw,"새로고침",TEAL,this::reload),new LinearLayout.LayoutParams(dp(48),dp(48)));
+        bar.addView(iconButton(R.drawable.ic_x,"닫기",SUB,this::finish),new LinearLayout.LayoutParams(dp(48),dp(48)));shell.addView(bar);
         landing=text("‘설치없이 지도보기’를 선택하면 이 화면에서 경로를 확인할 수 있어요.",14,TEAL,false);landing.setPadding(dp(16),dp(12),dp(16),dp(12));landing.setBackgroundColor(0xFFE4F3F1);landing.setVisibility(View.GONE);shell.addView(landing);
         blocked=text("외부 앱으로 연결되는 기능이에요. 이 화면에서 길찾기를 계속할 수 있어요.  ×",13,SUB,false);blocked.setPadding(dp(16),dp(10),dp(16),dp(10));blocked.setOnClickListener(v->blocked.setVisibility(View.GONE));blocked.setVisibility(View.GONE);shell.addView(blocked);
         loading=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);shell.addView(loading,new LinearLayout.LayoutParams(-1,dp(3)));

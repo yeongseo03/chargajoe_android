@@ -158,6 +158,17 @@ jobs:
               test -s "runtime-qa/$SCENARIO-$NAME/$CAPTURE"
             done
           done
+      - name: Check search and control layout at 320dp and 200% text
+        if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
+        run: |
+          adb shell am force-stop org.chargajoe.chajajwo
+          adb shell wm size 640x1520
+          adb shell settings put system font_scale 2.0
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          timeout --kill-after=10s 180s adb shell am instrument -w -e scenario ui-review org.chargajoe.chajajwo.test/org.chargajoe.chajajwo.ShuttleMapTestRunner | tee runtime-qa/ui-review-320-font200.txt
+          timeout 30s adb pull /sdcard/Android/data/org.chargajoe.chajajwo/files/ui-review-qa runtime-qa/ui-review-320-font200
+          grep -q 'status=passed' runtime-qa/ui-review-320-font200.txt
+          test -s runtime-qa/ui-review-320-font200/09-directions.png
       - name: Collect diagnostics
         if: always()
         run: |

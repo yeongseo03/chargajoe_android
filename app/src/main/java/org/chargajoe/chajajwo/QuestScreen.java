@@ -9,25 +9,29 @@ import java.util.*;
 import org.json.*;
 
 final class QuestScreen {
-    final MainActivity a;final LinearLayout view,list,controls,recommendations;
+    final MainActivity a;final LinearLayout view,list,controls,shortcuts,recommendations;
     private final Set<String> visited = new HashSet<>();
     private JSONObject pendingVisit;
     String query="";int category=0,mode=0;boolean highReward;
     QuestScreen(MainActivity a){
         this.a=a;view=a.column();view.setBackgroundColor(UiActivity.BG);
         a.toolbar(view,"캠퍼스 퀘스트",a.iconButton(R.drawable.ic_inbox,"내 퀘스트",UiActivity.TEAL,this::myQuests),a.iconButton(R.drawable.ic_plus,"퀘스트 의뢰하기",UiActivity.TEAL,this::create));
-        LinearLayout searchBox=a.column();searchBox.setPadding(a.dp(16),0,a.dp(16),a.dp(14));
-        EditText search=a.searchField(searchBox,"퀘스트·장소 검색",0xFFE4E4EA);view.addView(searchBox);
+        LinearLayout searchBox=a.column();searchBox.setPadding(a.dp(16),0,a.dp(16),a.dp(4));
+        EditText search=a.clearableSearch(searchBox,"퀘스트·장소 검색",UiActivity.WHITE);view.addView(searchBox);
         search.addTextChangedListener(watch(()->{query=search.getText().toString();renderList();}));
-        LinearLayout body=a.page();body.setPadding(a.dp(20),a.dp(8),a.dp(20),a.dp(24));
-        LinearLayout shortcuts=a.card(body);
-        a.groupRow(shortcuts,"보물 도감 열기",R.drawable.ic_package,()->a.home.openDex());
-        a.divider(shortcuts,UiActivity.LINE);
-        a.groupRow(shortcuts,"의뢰 위치 지도",R.drawable.ic_map_pin,()->{a.showTab("home");a.home.chooseFilter(HomeMap.QUEST_FILTER);});
-        a.divider(shortcuts,UiActivity.LINE);
-        a.groupRow(shortcuts,"퀘스트 의뢰하기",R.drawable.ic_plus,this::create);
+        LinearLayout body=a.page();
+        shortcuts=a.row();body.addView(shortcuts);
+        shortcut("보물 도감 열기",R.drawable.ic_package,()->a.home.openDex());
+        shortcuts.addView(new View(a),new LinearLayout.LayoutParams(a.dp(8),1));
+        shortcut("의뢰 위치 지도",R.drawable.ic_map_pin,()->{a.showTab("home");a.home.chooseFilter(HomeMap.QUEST_FILTER);});
         recommendations=a.column();body.addView(recommendations);
         controls=a.column();body.addView(controls);list=a.column();body.addView(list);view.addView(a.scroll(body),new LinearLayout.LayoutParams(-1,0,1));render();
+    }
+    private void shortcut(String label,int icon,Runnable action){
+        Button button=a.button(label,UiActivity.TEAL_WASH,UiActivity.TEAL,action);
+        button.setMinimumHeight(a.dp(UiActivity.TOUCH));button.setTextSize(13);
+        button.setPadding(a.dp(9),a.dp(8),a.dp(9),a.dp(8));a.leadingIcon(button,icon,17,UiActivity.TEAL);
+        shortcuts.addView(button,new LinearLayout.LayoutParams(0,-2,1));
     }
     static TextWatcher watch(Runnable changed){return new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){changed.run();}public void afterTextChanged(Editable e){}};}
     private boolean loading,mutating;private long loaded;private String error="";
@@ -48,10 +52,11 @@ final class QuestScreen {
         return "지도에서 핀을 누르면 의뢰 내용을 볼 수 있어요";
     }
     void render(){
-        controls.removeAllViews();HorizontalScrollView scroll=new HorizontalScrollView(a);scroll.setHorizontalScrollBarEnabled(false);LinearLayout cats=a.row();scroll.addView(cats);
-        String[] labels={"전체","인쇄·전달","분실물 찾기","심부름"};int[] icons={R.drawable.ic_grid_2x2,R.drawable.ic_printer,R.drawable.ic_binoculars,R.drawable.ic_shopping_bag};
-        for(int i=0;i<labels.length;i++){final int index=i;Button b=a.button(labels[i],category==i?UiActivity.TEAL:UiActivity.WHITE,category==i?UiActivity.WHITE:UiActivity.TEAL,()->{category=index;render();});b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);a.leadingIcon(b,icons[i],18,category==i?UiActivity.WHITE:UiActivity.TEAL);b.setSelected(category==i);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,a.dp(44));lp.rightMargin=a.dp(8);cats.addView(b,lp);}controls.addView(scroll);a.gap(controls,20);
-        a.segments(controls,new String[]{"전체","선착순","결과 보상"},mode,i->{mode=i;render();});a.gap(controls,20);renderList();
+        controls.removeAllViews();
+        a.gap(controls,8);
+        a.chips(controls,new String[]{"전체","인쇄·전달","분실물 찾기","심부름"},category,i->{category=i;render();});
+        a.gap(controls,8);
+        a.segments(controls,new String[]{"전체","선착순","결과 보상"},mode,i->{mode=i;render();});renderList();
     }
     List<JSONObject> rows(){
         List<JSONObject> result=new ArrayList<>();String[] cats={"","printDelivery","lost","errand"},modes={"","firstCome","resultReward"};
@@ -62,19 +67,26 @@ final class QuestScreen {
         result.sort((x,y)->{int c=highReward?Integer.compare(y.optInt("reward"),x.optInt("reward")):0;if(c==0)c=Integer.compare(x.optInt("distance"),y.optInt("distance"));return c==0?x.optString("id").compareTo(y.optString("id")):c;});return result;
     }
     void renderList(){
-        renderRecommendations();
-        list.removeAllViews();List<JSONObject> rows=rows();LinearLayout summary=a.row();summary.addView(a.text("퀘스트 "+rows.size()+"개",17,UiActivity.INK,true),new LinearLayout.LayoutParams(0,a.dp(22),1));
-        Button sort=a.button(highReward?"보상 높은순":"가까운순",0,UiActivity.SUB,()->{highReward=!highReward;renderList();});sort.setPadding(a.dp(6),0,0,0);a.leadingIcon(sort,R.drawable.ic_arrow_up_down,18,UiActivity.SUB);summary.addView(sort,new LinearLayout.LayoutParams(-2,a.dp(22)));list.addView(summary);for(JSONObject q:rows)card(list,q);
+        boolean browsing=query.trim().isEmpty();
+        shortcuts.setVisibility(browsing?View.VISIBLE:View.GONE);
+        recommendations.setVisibility(browsing?View.VISIBLE:View.GONE);
+        if(browsing)renderRecommendations();
+        list.removeAllViews();List<JSONObject> rows=rows();LinearLayout summary=a.row();
+        TextView count=a.text("퀘스트 "+rows.size()+"개",16,UiActivity.INK,true);a.markHeading(count);
+        summary.addView(count,new LinearLayout.LayoutParams(0,-2,1));
+        Button sort=a.button(highReward?"보상 높은순":"가까운순",0,UiActivity.SUB,()->{highReward=!highReward;renderList();});
+        sort.setMinimumHeight(a.dp(UiActivity.TOUCH));sort.setTextSize(13);sort.setPadding(a.dp(8),a.dp(6),0,a.dp(6));
+        a.leadingIcon(sort,R.drawable.ic_arrow_up_down,17,UiActivity.SUB);summary.addView(sort,new LinearLayout.LayoutParams(-2,-2));list.addView(summary);for(JSONObject q:rows)card(list,q);
         if(rows.isEmpty()&&!loading&&error.isEmpty())a.note(list,a.campus.quests.quests.isEmpty()?"아직 등록된 의뢰가 없어요.":"조건에 맞는 퀘스트가 없어요.");
-        a.note(list,"학생회관 기준 거리 · 서버에 등록된 퀘스트");if(loading)a.note(list,"불러오는 중…");if(!error.isEmpty()){a.note(list,error);a.action(list,"다시 불러오기",()->refresh(true));}
+        if(!rows.isEmpty())a.note(list,"학생회관 기준 거리");if(loading)a.note(list,"불러오는 중…");if(!error.isEmpty()){a.note(list,error);a.action(list,"다시 불러오기",()->refresh(true));}
     }
     private void renderRecommendations(){
         recommendations.removeAllViews();
         LinearLayout card=a.card(recommendations);
-        a.section(card,"수업 사이 추천 퀘스트");
+        TextView heading=a.text("수업 사이 추천 퀘스트",16,UiActivity.INK,true);a.markHeading(heading);card.addView(heading);
         QuestRoute route=QuestRoute.next(new CampusPlanner(a).classes(),a.campus.catalog,java.time.ZonedDateTime.now(AppData.SEOUL));
         if(route==null){
-            a.note(card,"같은 요일에 연달아 듣는 수업 두 개의 시간과 건물을 저장하면 이동 중 들를 만한 의뢰를 보여드려요.");
+            a.note(card,"연달아 듣는 수업의 건물을 등록하면 동선 주변 의뢰를 추천해요.");
         }else{
             a.note(card,String.format(Locale.KOREA,"%d/%d %s요일 %s · %d분 여유",route.departure.getMonthValue(),route.departure.getDayOfMonth(),CampusPlanner.day(CampusPlanner.weekday(route.departure)),CampusPlanner.time(route.departure.getHour()*60+route.departure.getMinute()),route.availableMinutes));
             a.note(card,route.from.optString("name")+" → "+route.to.optString("name"));
@@ -92,15 +104,19 @@ final class QuestScreen {
         a.groupRow(card,"내 시간표",R.drawable.ic_clock,()->PlannerActivity.openTimetable(a));
     }
     void card(LinearLayout parent,JSONObject q){
-        int color=accent(q);LinearLayout c=a.column();android.graphics.drawable.GradientDrawable bg=a.shape(UiActivity.WHITE,22);bg.setStroke(a.dp(1),(color&0x00FFFFFF)|0x20000000);c.setBackground(bg);c.setClipToOutline(true);
-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=a.dp(16);parent.addView(c,cp);
-        LinearLayout head=a.row();head.setPadding(a.dp(16),a.dp(16),a.dp(16),a.dp(16));head.setBackground(a.shape((color&0x00FFFFFF)|0x17000000,22));
-        ImageView symbol=a.image(symbol(q),26,color);symbol.setBackground(a.shape(UiActivity.WHITE,16));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(a.dp(54),a.dp(54));ip.rightMargin=a.dp(12);head.addView(symbol,ip);
-        LinearLayout labels=a.column();labels.addView(a.text(QuestStore.category(q),15,color,true));a.gap(labels,4);labels.addView(a.text(QuestStore.mode(q),12,color,false));head.addView(labels,new LinearLayout.LayoutParams(0,-2,1));head.addView(a.image(R.drawable.ic_arrow_up_right,19,color),new LinearLayout.LayoutParams(a.dp(20),a.dp(24)));c.addView(head);
-        LinearLayout body=a.column();body.setPadding(a.dp(18),a.dp(18),a.dp(18),a.dp(18));TextView title=a.text(q.optString("title"),17,UiActivity.INK,true);title.setLineSpacing(a.dp(3),1);body.addView(title);a.gap(body,12);
-        TextView place=a.text(QuestStore.locationLabel(q,"place"),12,UiActivity.SUB,false);a.leadingIcon(place,R.drawable.ic_map_pin,14,UiActivity.SUB);body.addView(place);a.gap(body,12);
-        String state=a.campus.quests.progress.get(q.optString("id"));LinearLayout footer=a.row();footer.addView(a.text(state==null?"완료 보상":state.equals("accepted")?"수락 완료":state.equals("approved")?"결과 승인":"결과 확인 대기",12,UiActivity.SUB,false),new LinearLayout.LayoutParams(0,-2,1));footer.addView(a.text(String.format(Locale.KOREA,"%,d원",q.optInt("reward")),20,color,true));body.addView(footer);c.addView(body);
-        c.setOnClickListener(v->detail(q));c.setContentDescription(q.optString("title")+", "+q.optInt("reward")+"원");c.setFocusable(true);
+        int color=accent(q);LinearLayout card=a.card(parent);
+        card.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x120F7F74),card.getBackground(),null));
+        String category=QuestStore.category(q)+" · "+QuestStore.mode(q);
+        TextView label=a.text(category,12,UiActivity.SUB,true);a.leadingIcon(label,symbol(q),17,color);card.addView(label);
+        a.gap(card,8);card.addView(a.text(q.optString("title"),17,UiActivity.INK,true));
+        String location=QuestStore.locationLabel(q,"place");
+        a.gap(card,6);card.addView(a.text(location,13,UiActivity.SUB,false));
+        String state=a.campus.quests.progress.get(q.optString("id"));
+        String rewardLabel=state==null?"완료 보상":state.equals("accepted")?"수락 완료":state.equals("approved")?"결과 승인":"결과 확인 대기";
+        String reward=String.format(Locale.KOREA,"%,d원",q.optInt("reward"));
+        LinearLayout footer=a.row();footer.addView(a.text(rewardLabel,12,UiActivity.SUB,false),new LinearLayout.LayoutParams(0,-2,1));
+        footer.addView(a.text(reward,17,UiActivity.TEAL,true));a.gap(card,8);card.addView(footer);
+        card.setOnClickListener(v->detail(q));card.setContentDescription(q.optString("title")+", "+category+", "+location+", "+rewardLabel+" "+reward);card.setFocusable(true);
     }
     static int accent(JSONObject q){return q.optString("category").equals("lost")?0xFF1E7BE0:q.optString("category").equals("errand")?0xFFAD5B20:UiActivity.TEAL;}
     static int symbol(JSONObject q){return q.optString("category").equals("lost")?R.drawable.ic_binoculars:q.optString("category").equals("errand")?R.drawable.ic_shopping_bag:R.drawable.ic_printer;}

@@ -70,16 +70,24 @@ final class HomeMap implements LocationListener,SensorEventListener {
         LinearLayout brand=a.row();brand.setPadding(a.dp(4),a.dp(4),a.dp(12),a.dp(4));brand.setBackground(a.shape(0xF2FFFFFF,14));
         ImageView brandIcon=a.brandLogo();brand.addView(brandIcon,new LinearLayout.LayoutParams(a.dp(34),a.dp(34)));
         TextView brandText=a.text("찾아줘",20,UiActivity.INK,true);brandText.setPadding(a.dp(8),0,0,0);brand.addView(brandText);
-        LinearLayout masthead=a.row();masthead.addView(brand,new LinearLayout.LayoutParams(-2,a.dp(42)));
+        LinearLayout masthead=a.row();masthead.addView(brand,new LinearLayout.LayoutParams(-2,a.dp(48)));
         shuttleIndicator=a.text("셔틀 확인 중",12,UiActivity.BLUE,true);shuttleIndicator.setGravity(Gravity.CENTER);shuttleIndicator.setPadding(a.dp(10),0,a.dp(10),0);shuttleIndicator.setMaxLines(2);shuttleIndicator.setBackground(a.shape(UiActivity.WHITE,16));a.leadingIcon(shuttleIndicator,R.drawable.ic_bus_front,16,UiActivity.BLUE);
         shuttleIndicator.setFocusable(true);shuttleIndicator.setOnClickListener(v->chooseFilter(4));
         masthead.addView(new View(a),new LinearLayout.LayoutParams(0,1,1));
         boolean compactHeader=a.getResources().getConfiguration().screenWidthDp<360;
-        treasureCount=a.text("0/9",13,UiActivity.TEAL,true);treasureCount.setGravity(Gravity.CENTER);treasureCount.setPadding(a.dp(5),0,a.dp(5),0);a.leadingIcon(treasureCount,R.drawable.ic_package,compactHeader?16:18,UiActivity.TEAL);treasureCount.setCompoundDrawablePadding(a.dp(3));treasureCount.setSingleLine(true);if(compactHeader)treasureCount.setAutoSizeTextTypeUniformWithConfiguration(11,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);treasureCount.setBackground(a.shape(UiActivity.WHITE,12));treasureCount.setFocusable(true);treasureCount.setOnClickListener(v->openDex());masthead.addView(treasureCount,new LinearLayout.LayoutParams(a.dp(compactHeader?66:72),a.dp(42)));
-        Button plan=a.button("길찾기",UiActivity.WHITE,UiActivity.TEAL,()->DirectionsPlannerActivity.open(a,null));plan.setTextSize(compactHeader?13:15);plan.setContentDescription("건물 간 길찾기");plan.setPadding(a.dp(6),0,a.dp(6),0);a.leadingIcon(plan,R.drawable.ic_route,18,UiActivity.TEAL);plan.setCompoundDrawablePadding(a.dp(4));plan.setSingleLine(true);if(compactHeader)plan.setAutoSizeTextTypeUniformWithConfiguration(11,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);LinearLayout.LayoutParams planParams=new LinearLayout.LayoutParams(a.dp(compactHeader?80:94),a.dp(44));planParams.leftMargin=a.dp(8);masthead.addView(plan,planParams);
-        top.addView(masthead,new LinearLayout.LayoutParams(-1,a.dp(44)));a.gap(top,10);
-        search=a.searchField(top,"건물·카페·스터디룸 검색",UiActivity.WHITE);search.getLayoutParams().height=a.dp(48);search.setPadding(a.dp(16),0,a.dp(16),0);search.setBackground(a.shape(UiActivity.WHITE,12));search.setElevation(a.dp(2));a.leadingIcon(search,R.drawable.ic_search,18,UiActivity.SUB);
+        treasureCount=a.text("0/9",13,UiActivity.TEAL,true);treasureCount.setGravity(Gravity.CENTER);treasureCount.setPadding(a.dp(8),0,a.dp(8),0);
+        a.leadingIcon(treasureCount,R.drawable.ic_package,17,UiActivity.TEAL);treasureCount.setCompoundDrawablePadding(a.dp(4));treasureCount.setSingleLine(true);
+        treasureCount.setBackground(a.shape(UiActivity.WHITE,12));treasureCount.setFocusable(true);treasureCount.setOnClickListener(v->openDex());
+        masthead.addView(treasureCount,new LinearLayout.LayoutParams(-2,a.dp(48)));
+        Button plan=a.largeText()?a.iconButton(R.drawable.ic_route,"건물 간 길찾기",UiActivity.TEAL,()->DirectionsPlannerActivity.open(a,null))
+            :a.button("길찾기",UiActivity.WHITE,UiActivity.TEAL,()->DirectionsPlannerActivity.open(a,null));
+        if(a.largeText())plan.setBackground(a.shape(UiActivity.WHITE,12));
+        else{plan.setTextSize(compactHeader?13:15);plan.setContentDescription("건물 간 길찾기");plan.setPadding(a.dp(9),0,a.dp(9),0);a.leadingIcon(plan,R.drawable.ic_route,18,UiActivity.TEAL);plan.setCompoundDrawablePadding(a.dp(4));plan.setSingleLine(true);}
+        LinearLayout.LayoutParams planParams=new LinearLayout.LayoutParams(a.largeText()?a.dp(48):-2,a.dp(48));planParams.leftMargin=a.dp(8);masthead.addView(plan,planParams);
+        top.addView(masthead,new LinearLayout.LayoutParams(-1,-2));a.gap(top,8);
+        search=a.clearableSearch(top,compactHeader||a.largeText()?"건물·시설 검색":"건물·카페·스터디룸 검색",UiActivity.WHITE);
         results=a.column();results.setBackground(a.shape(UiActivity.WHITE,16));ScrollView resultScroll=a.scroll(results);top.addView(resultScroll,new LinearLayout.LayoutParams(-1,0));
+        filters=a.column();
         search.addTextChangedListener(QuestScreen.watch(()->{query=search.getText().toString();results.removeAllViews();
             List<JSONObject> matches=a.campus.catalog.searchBuildings(query);List<PlaceDirectory.Amenity> facilities=directory.search(query);
             if(!query.trim().isEmpty()){
@@ -88,12 +96,15 @@ final class HomeMap implements LocationListener,SensorEventListener {
                 if(!facilities.isEmpty())a.note(results,"시설 "+facilities.size());
                 for(PlaceDirectory.Amenity item:facilities){Button option=a.button(item.name()+"\n"+item.location(),UiActivity.WHITE,0xFF182A30,()->openAmenity(item));option.setTextSize(14);option.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);option.setPadding(a.dp(14),a.dp(10),a.dp(14),a.dp(10));option.setContentDescription(item.name()+", "+item.location());results.addView(option,new LinearLayout.LayoutParams(-1,-2));}
                 if(!matches.isEmpty())a.note(results,"건물 "+matches.size());
-                for(JSONObject b:matches){Button option=a.button(b.optString("name")+" · "+BuildingCatalog.numberLabel(b),UiActivity.WHITE,0xFF182A30,()->selectBuilding(b,false));option.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);option.setTextSize(14);results.addView(option,new LinearLayout.LayoutParams(-1,a.dp(55)));}
+                for(JSONObject b:matches){Button option=a.button(b.optString("name")+" · "+BuildingCatalog.numberLabel(b),UiActivity.WHITE,UiActivity.INK,()->selectBuilding(b,false));option.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);option.setTextSize(14);option.setMinimumHeight(a.dp(52));option.setPadding(a.dp(14),a.dp(8),a.dp(14),a.dp(8));results.addView(option,new LinearLayout.LayoutParams(-1,-2));}
                 if(matches.isEmpty()&&facilities.isEmpty()&&!StudyRoomSources.matches(query))a.note(results,"일치하는 건물이나 장소가 없어요");
             }
-            boolean visible=!query.trim().isEmpty();results.setVisibility(visible?View.VISIBLE:View.GONE);resultScroll.getLayoutParams().height=visible?a.dp(Math.min(320,54+facilities.size()*76+matches.size()*55+(StudyRoomSources.matches(query)?48:0))):0;resultScroll.requestLayout();refreshMarkers();
+            boolean visible=!query.trim().isEmpty();results.setVisibility(visible?View.VISIBLE:View.GONE);
+            filters.setVisibility(visible?View.GONE:View.VISIBLE);
+            resultScroll.getLayoutParams().height=visible?a.dp(Math.min(290,72+(facilities.size()+matches.size()+(StudyRoomSources.matches(query)?1:0))*(a.largeText()?92:63))):0;
+            resultScroll.requestLayout();refreshMarkers();
         }));
-        a.gap(top,10);filters=a.column();top.addView(filters);FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);view.addView(top,tp);
+        a.gap(top,8);top.addView(filters);FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);view.addView(top,tp);
         sheet=a.column();sheet.setPadding(a.dp(18),0,a.dp(18),a.dp(8));sheet.setBackground(a.shape(UiActivity.WHITE,24));sheet.setElevation(a.dp(8));
         view.addView(sheet,new FrameLayout.LayoutParams(-1,a.dp(94),Gravity.BOTTOM));
         locate=a.iconButton(R.drawable.ic_navigation,"내 위치로 이동",0xFF287AF0,this::locate);locate.setBackground(a.shape(UiActivity.WHITE,26));locate.setElevation(a.dp(5));locate.setPadding(a.dp(14),a.dp(14),a.dp(14),a.dp(14));
@@ -116,7 +127,8 @@ final class HomeMap implements LocationListener,SensorEventListener {
     void renderFilters(){
         if(drawnFilter==filter)return;
         drawnFilter=filter;
-        int scrollX=filters.getChildAt(0)==null?0:filters.getChildAt(0).getScrollX();
+        View previous=filters.getChildAt(0);
+        int scrollX=previous instanceof LinearLayout?((LinearLayout)previous).getChildAt(0).getScrollX():0;
         filters.removeAllViews();
         HorizontalScrollView scroll=new HorizontalScrollView(a);
         scroll.setHorizontalScrollBarEnabled(false);scroll.setClipToPadding(false);
@@ -137,13 +149,32 @@ final class HomeMap implements LocationListener,SensorEventListener {
             LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-2,a.dp(48));params.rightMargin=a.dp(6);row.addView(button,params);
             if(on)selectedButton=button;
         }
-        filters.addView(scroll);
+        LinearLayout bar=a.row();bar.addView(scroll,new LinearLayout.LayoutParams(0,-2,1));
+        Button more=a.iconButton(R.drawable.ic_grid_2x2,"지도 빠른 메뉴",UiActivity.TEAL,this::quickMenu);
+        more.setBackground(a.shape(UiActivity.WHITE,14));
+        LinearLayout.LayoutParams moreParams=new LinearLayout.LayoutParams(a.dp(48),a.dp(48));moreParams.leftMargin=a.dp(6);
+        bar.addView(more,moreParams);filters.addView(bar);
         Button selected=selectedButton;
         scroll.post(()->{
             int x=filter==0?0:scrollX;
             if(selected!=null){x=Math.min(x,selected.getLeft());x=Math.max(x,selected.getRight()-scroll.getWidth()+a.dp(6));}
             scroll.scrollTo(x,0);
         });
+    }
+    private void quickMenu(){
+        LinearLayout menu=a.page();
+        android.app.AlertDialog dialog=a.dialog("지도 빠른 메뉴",menu);
+        a.groupRow(menu,"전체",R.drawable.ic_map,()->{dialog.dismiss();chooseFilter(0);});
+        a.groupRow(menu,"식당",R.drawable.ic_utensils,()->{dialog.dismiss();chooseFilter(3);});
+        a.groupRow(menu,"편의시설",R.drawable.ic_shopping_bag,()->{dialog.dismiss();chooseFilter(5);});
+        a.groupRow(menu,"셔틀·버스",R.drawable.ic_bus_front,()->{dialog.dismiss();chooseFilter(4);});
+        a.groupRow(menu,"스터디룸",R.drawable.ic_clock,()->{dialog.dismiss();StudyRoomsActivity.open(a,null);});
+        a.groupRow(menu,"의뢰 지도",R.drawable.ic_zap,()->{dialog.dismiss();chooseFilter(QUEST_FILTER);});
+        dialog.show();
+    }
+    boolean dismissSearch(){
+        if(search.length()==0)return false;
+        search.setText("");search.clearFocus();return true;
     }
     void chooseFilter(int index){
         filter=index==5&&filter==5?0:index;index=filter;amenityKind=null;lostOnly=false;selected=null;selectedId="";selectedKind=index==5?"amenities":index==4?"buses":index==QUEST_FILTER?"quests":"";detent=index==5||index==4?1:0;

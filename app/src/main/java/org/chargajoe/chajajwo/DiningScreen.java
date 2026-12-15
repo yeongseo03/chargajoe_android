@@ -2,10 +2,8 @@ package org.chargajoe.chajajwo;
 
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
-import android.content.Context;
 import android.graphics.Typeface;
 import android.view.*;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
@@ -19,6 +17,7 @@ final class DiningScreen {
     static final String[] MEALS={"BREAKFAST","LUNCH","DINNER"}, LABELS={"아침","점심","저녁"};
     final MainActivity a;
     final LinearLayout view,controls,list;
+    final FlowRow filters;
     final ScrollView scroll;
     LocalDate date=LocalDate.now(AppData.SEOUL);
     int meal=1,price;
@@ -34,30 +33,26 @@ final class DiningScreen {
         favoriteKey="cj_favorite_restaurants_"+a.service.userId();
         favorites=new HashSet<>(Arrays.asList(a.getPreferences(0).getString(favoriteKey,"").split("\\|")));
         view=a.column();view.setBackgroundColor(UiActivity.WHITE);
-        LinearLayout header=a.row();header.setPadding(a.dp(16),a.dp(16),a.dp(10),a.dp(12));
-        LinearLayout title=a.column();title.addView(a.text("식당",30,INK,true));a.gap(title,6);
-        title.addView(a.text("서울대 관악캠퍼스",13,UiActivity.SUB,false));
+        LinearLayout header=a.row();header.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(6));
+        TextView title=a.text("식당",26,INK,true);a.markHeading(title);
         header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        header.addView(a.iconButton(R.drawable.ic_search,"식당 검색",UiActivity.SUB,this::focusSearch),new LinearLayout.LayoutParams(a.dp(48),a.dp(48)));
-        Button cafes=a.button("카페",0,UiActivity.TEAL,()->BuildingActivity.cafes(a));
-        cafes.setTextSize(11);cafes.setPadding(a.dp(8),0,a.dp(8),0);
-        cafes.setCompoundDrawables(null,a.icon(R.drawable.ic_cafe,24,UiActivity.TEAL),null,null);cafes.setCompoundDrawablePadding(a.dp(3));
-        header.addView(cafes,new LinearLayout.LayoutParams(a.dp(48),a.dp(52)));view.addView(header);
+        Button cafes=a.button("카페",UiActivity.TEAL_WASH,UiActivity.TEAL,()->BuildingActivity.cafes(a));
+        cafes.setTextSize(14);cafes.setMinimumHeight(a.dp(UiActivity.TOUCH));
+        a.leadingIcon(cafes,R.drawable.ic_cafe,18,UiActivity.TEAL);
+        header.addView(cafes,new LinearLayout.LayoutParams(-2,-2));view.addView(header);
         LinearLayout body=a.column();body.setBackgroundColor(UiActivity.WHITE);
-        controls=a.column();controls.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(8));body.addView(controls);
-        LinearLayout holder=a.column();search=a.searchField(holder,"식당이나 메뉴 검색",FIELD);holder.removeView(search);
-        search.setTextSize(15);search.setHintTextColor(0xFF626A70);search.setPadding(a.dp(14),0,a.dp(12),0);
+        controls=a.column();controls.setPadding(a.dp(16),0,a.dp(16),a.dp(8));body.addView(controls);
+        LinearLayout holder=a.column();holder.setPadding(a.dp(16),0,a.dp(16),a.dp(8));body.addView(holder);
+        search=a.clearableSearch(holder,"식당·메뉴 검색",FIELD);
         search.addTextChangedListener(QuestScreen.watch(()->{query=search.getText().toString();renderList();}));
+        filters=new FlowRow(a,a.dp(6));
+        LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,-2);fp.setMargins(a.dp(16),0,a.dp(16),a.dp(6));body.addView(filters,fp);
         list=a.column();list.setPadding(a.dp(16),0,a.dp(16),a.dp(24));body.addView(list);
         scroll=a.scroll(body);view.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));render();
     }
-    void focusSearch(){
-        scroll.smoothScrollTo(0,0);search.requestFocus();
-        search.post(()->((InputMethodManager)a.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(search,InputMethodManager.SHOW_IMPLICIT));
-    }
     boolean compact(){return a.getResources().getConfiguration().screenWidthDp<360||a.getResources().getConfiguration().fontScale>1.15f;}
     void render(){
-        controls.removeAllViews();
+        controls.removeAllViews();filters.removeAllViews();
         LinearLayout dateMeals=compact()?a.column():a.row();dateMeals.setBackground(a.shape(FIELD,12));
         Button day=a.button(date.format(DateTimeFormatter.ofPattern("MM.dd (E)",Locale.KOREAN)),0,INK,this::pickDate);
         day.setTextSize(15);day.setTypeface(Typeface.DEFAULT,Typeface.BOLD);day.setPadding(a.dp(12),0,a.dp(8),0);
@@ -72,22 +67,18 @@ final class DiningScreen {
             meals.addView(b,new LinearLayout.LayoutParams(0,a.dp(48),1));
         }
         dateMeals.addView(meals,compact()?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,1));
-        controls.addView(dateMeals);a.gap(controls,12);
-        controls.addView(search,new LinearLayout.LayoutParams(-1,a.dp(48)));a.gap(controls,8);
-        HorizontalScrollView chips=new HorizontalScrollView(a);chips.setHorizontalScrollBarEnabled(false);
-        LinearLayout filters=a.row();chips.addView(filters);
-        addFilter(filters,filterButton("전체",0,!onlyOpen&&!onlyFavorites&&price==0,()->{onlyOpen=false;onlyFavorites=false;price=0;render();}));
-        addFilter(filters,filterButton("즐겨찾기",R.drawable.ic_star,onlyFavorites,()->{onlyFavorites=!onlyFavorites;render();}));
-        addFilter(filters,filterButton(price==0?"가격":price==1?"6,000원 이하":"8,000원 이하",R.drawable.ic_chevron_down,price!=0,this::pickPrice));
+        controls.addView(dateMeals);
+        filters.addView(filterButton("전체",0,!onlyOpen&&!onlyFavorites&&price==0,()->{onlyOpen=false;onlyFavorites=false;price=0;render();}));
+        filters.addView(filterButton("즐겨찾기",R.drawable.ic_star,onlyFavorites,()->{onlyFavorites=!onlyFavorites;render();}));
+        filters.addView(filterButton(price==0?"가격":price==1?"6,000원 이하":"8,000원 이하",R.drawable.ic_chevron_down,price!=0,this::pickPrice));
         Button open=filterButton("지금 운영 중",R.drawable.ic_clock,onlyOpen,()->{onlyOpen=!onlyOpen;render();});
-        open.setEnabled(date.equals(LocalDate.now(AppData.SEOUL)));open.setAlpha(open.isEnabled()?1f:.45f);addFilter(filters,open);
-        controls.addView(chips);renderList();
+        open.setEnabled(date.equals(LocalDate.now(AppData.SEOUL)));if(!open.isEnabled())open.setTextColor(UiActivity.SUB);
+        filters.addView(open);renderList();
     }
-    void addFilter(LinearLayout row,Button button){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,a.dp(48));lp.rightMargin=a.dp(8);row.addView(button,lp);}
     Button filterButton(String title,int icon,boolean selected,Runnable action){
         Button b=a.button(title,selected?SELECTED:FIELD,selected?UiActivity.WHITE:INK,action);
-        b.setTextSize(14);b.setPadding(a.dp(14),0,a.dp(14),0);b.setSelected(selected);
-        if(icon!=0)a.leadingIcon(b,icon,17,selected?UiActivity.WHITE:UiActivity.SUB);return b;
+        b.setTextSize(13);b.setMinimumHeight(a.dp(UiActivity.TOUCH));b.setMinimumWidth(a.dp(UiActivity.TOUCH));b.setPadding(a.dp(10),a.dp(6),a.dp(10),a.dp(6));b.setSelected(selected);
+        if(icon!=0){a.leadingIcon(b,icon,16,selected?UiActivity.WHITE:UiActivity.SUB);b.setCompoundDrawablePadding(a.dp(5));}return b;
     }
     void pickPrice(){
         new AlertDialog.Builder(a).setTitle("메뉴 가격").setSingleChoiceItems(new String[]{"모든 가격","6,000원 이하","8,000원 이하"},price,(d,which)->{price=which;d.dismiss();render();}).setNegativeButton("닫기",null).show();

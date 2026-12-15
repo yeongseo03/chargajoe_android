@@ -24,15 +24,36 @@ public final class BuildingActivity extends UiActivity {
         String id=getIntent().getStringExtra("amenity");if(id!=null)for(PlaceDirectory.Amenity a:directory.amenities)if(a.id().equals(id)){show(()->amenity(a),true);break;}
     }
     void show(Runnable page,boolean push){if(push&&current!=null&&screenRoot!=null)history.push(new PageState(current,screenRoot,body,currentHub));current=page;page.run();}
-    LinearLayout screen(String title){currentHub=false;LinearLayout root=column();root.setBackgroundColor(CANVAS);toolbar(root,title,iconButton(R.drawable.ic_chevron_left,"뒤로",GREEN,this::goBack),iconButton(R.drawable.ic_x,"건물 정보 닫기",SUB,this::finish));body=column();body.setPadding(dp(18),dp(10),dp(18),dp(28));body.setBackgroundColor(CANVAS);root.addView(scroll(body),new LinearLayout.LayoutParams(-1,0,1));insetScreen(root);screenRoot=((ViewGroup)findViewById(android.R.id.content)).getChildAt(0);configureSheet(root);return body;}
-    private boolean expanded;
-    void configureSheet(LinearLayout root){
-        boolean full=getIntent().getBooleanExtra("cafes",false)||getIntent().hasExtra("category")||getIntent().hasExtra("amenity");
-        expanded=expanded||full;getWindow().setBackgroundDrawableResource(android.R.color.transparent);getWindow().setDimAmount(0);getWindow().setGravity(Gravity.BOTTOM);getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
-        int available=getResources().getDisplayMetrics().heightPixels;getWindow().setLayout(-1,expanded?-1:(int)(available*.68));root.setBackground(shape(CANVAS,28));root.setClipToOutline(true);
-        final float[] down={0};root.getChildAt(0).setOnTouchListener((v,event)->{if(event.getAction()==MotionEvent.ACTION_DOWN)down[0]=event.getRawY();if(event.getAction()==MotionEvent.ACTION_UP){float delta=event.getRawY()-down[0];if(Math.abs(delta)>dp(35)){if(delta<0){expanded=true;getWindow().setLayout(-1,-1);}else if(expanded&&!full){expanded=false;getWindow().setLayout(-1,(int)(available*.68));}else finish();return true;}v.performClick();}return true;});
+    LinearLayout screen(String title){
+        currentHub=false;LinearLayout root=column();root.setBackgroundColor(CANVAS);
+        Button leading=null;
+        if(!history.isEmpty())leading=iconButton(R.drawable.ic_chevron_left,"뒤로",GREEN,this::goBack);
+        else if(!fullSheet()){leading=iconButton(R.drawable.ic_chevron_down,"건물 화면 펼치기",GREEN,()->setSheetExpanded(!expanded));leading.setTag("sheet-size");}
+        toolbar(root,title,leading,iconButton(R.drawable.ic_x,"건물 정보 닫기",SUB,this::finish));
+        body=column();body.setPadding(dp(16),dp(6),dp(16),dp(28));body.setBackgroundColor(CANVAS);
+        root.addView(scroll(body),new LinearLayout.LayoutParams(-1,0,1));insetScreen(root);
+        screenRoot=((ViewGroup)findViewById(android.R.id.content)).getChildAt(0);configureSheet(root);return body;
     }
-    void goBack(){if(history.isEmpty())finish();else{PageState previous=history.pop();current=previous.render;body=previous.body;currentHub=previous.hub;screenRoot=previous.root;if(screenRoot.getParent() instanceof ViewGroup)((ViewGroup)screenRoot.getParent()).removeView(screenRoot);setContentView(screenRoot);}}
+    private boolean expanded;
+    private boolean fullSheet(){
+        return getIntent().getBooleanExtra("cafes",false)||getIntent().hasExtra("category")||getIntent().hasExtra("amenity");
+    }
+    private void setSheetExpanded(boolean open){
+        expanded=open||fullSheet();
+        int available=getResources().getDisplayMetrics().heightPixels;
+        getWindow().setLayout(-1,expanded?-1:(int)(available*.68));
+        Button size=screenRoot.findViewWithTag("sheet-size");
+        if(size!=null){
+            size.setRotation(expanded?0:180);
+            size.setContentDescription(expanded?"건물 화면 접기":"건물 화면 펼치기");
+        }
+    }
+    void configureSheet(LinearLayout root){
+        getWindow().setBackgroundDrawableResource(android.R.color.transparent);getWindow().setDimAmount(0);getWindow().setGravity(Gravity.BOTTOM);getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+        setSheetExpanded(expanded);root.setBackground(shape(CANVAS,28));root.setClipToOutline(true);
+        final float[] down={0};root.getChildAt(0).setOnTouchListener((v,event)->{if(event.getAction()==MotionEvent.ACTION_DOWN)down[0]=event.getRawY();if(event.getAction()==MotionEvent.ACTION_UP){float delta=event.getRawY()-down[0];if(Math.abs(delta)>dp(35)){if(delta<0)setSheetExpanded(true);else if(expanded&&!fullSheet())setSheetExpanded(false);else finish();return true;}v.performClick();}return true;});
+    }
+    void goBack(){if(history.isEmpty())finish();else{PageState previous=history.pop();current=previous.render;body=previous.body;currentHub=previous.hub;screenRoot=previous.root;if(screenRoot.getParent() instanceof ViewGroup)((ViewGroup)screenRoot.getParent()).removeView(screenRoot);setContentView(screenRoot);screenRoot.requestApplyInsets();setSheetExpanded(expanded);}}
     @android.annotation.SuppressLint("GestureBackNavigation") // API 33+ uses the callback registered in onCreate.
     @Override public void onBackPressed(){goBack();}
     LinearLayout surface(LinearLayout p){LinearLayout c=card(p);c.setBackground(shape(WHITE,18));return c;}
@@ -48,14 +69,18 @@ public final class BuildingActivity extends UiActivity {
             async(()->{java.net.URI u=new java.net.URI(url);if(!"https".equals(u.getScheme())||!"map.snu.ac.kr".equals(u.getHost())||!u.getPath().startsWith("/api/upload/")||u.getRawUserInfo()!=null)return null;java.net.HttpURLConnection c=(java.net.HttpURLConnection)u.toURL().openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(8000);c.setReadTimeout(12000);try{if(c.getResponseCode()!=200)return null;try(java.io.InputStream in=c.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] bytes=new byte[8192];int n;while((n=in.read(bytes))!=-1){if(out.size()+n>8*1024*1024)return null;out.write(bytes,0,n);}byte[] data=out.toByteArray();android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();options.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,options);options.inSampleSize=1;while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>1600)options.inSampleSize*=2;options.inJustDecodeBounds=false;return android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,options);}}finally{c.disconnect();}},bitmap->{if(bitmap!=null)image.setImageBitmap(bitmap);},error->{});
         }
     }
-    void hub(){screen("");currentHub=true;LinearLayout header=row();LinearLayout labels=column();labels.addView(text(building.optString("name"),24,INK,true));paragraph(labels,BuildingCatalog.numberLabel(building)+" · "+PlaceDirectory.first(PlaceDirectory.str(building.optJSONObject("details"),"category"),"캠퍼스 공간"));paragraph(labels,PlaceDirectory.str(building.optJSONObject("details"),"englishName"));header.addView(labels,new LinearLayout.LayoutParams(0,-2,1));Button star=iconButton(planner.favorite(building)?R.drawable.ic_star_filled:R.drawable.ic_star,planner.favorite(building)?"즐겨찾기 해제":"즐겨찾기 추가",GREEN,()->{planner.toggleFavorite(building);hub();});star.setBackground(shape(MINT,24));star.setSelected(planner.favorite(building));header.addView(star,new LinearLayout.LayoutParams(dp(44),dp(44)));body.addView(header);hero(body,168);gap(body,14);
-        Button directions=button("길찾기     ›",MINT,GREEN,()->route(building,building.optString("name")));directions.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);leadingIcon(directions,R.drawable.ic_navigation,24,GREEN);body.addView(directions,new LinearLayout.LayoutParams(-1,dp(58)));gap(body,12);hubTabs();gap(body,8);
+    void hub(){screen("건물 정보");currentHub=true;LinearLayout header=row();LinearLayout labels=column();TextView name=text(building.optString("name"),22,INK,true);markHeading(name);labels.addView(name);paragraph(labels,BuildingCatalog.numberLabel(building)+" · "+PlaceDirectory.first(PlaceDirectory.str(building.optJSONObject("details"),"category"),"캠퍼스 공간"));paragraph(labels,PlaceDirectory.str(building.optJSONObject("details"),"englishName"));header.addView(labels,new LinearLayout.LayoutParams(0,-2,1));Button star=iconButton(planner.favorite(building)?R.drawable.ic_star_filled:R.drawable.ic_star,planner.favorite(building)?"즐겨찾기 해제":"즐겨찾기 추가",GREEN,()->{planner.toggleFavorite(building);refreshHub();});star.setBackground(shape(MINT,24));star.setSelected(planner.favorite(building));header.addView(star,new LinearLayout.LayoutParams(dp(48),dp(48)));body.addView(header);hero(body,largeText()?142:168);gap(body,12);
+        Button directions=button("길찾기",MINT,GREEN,()->route(building,building.optString("name")));directions.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);directions.setMinimumHeight(dp(48));directions.setPadding(dp(14),dp(9),dp(14),dp(9));leadingIcon(directions,R.drawable.ic_navigation,20,GREEN);body.addView(directions,new LinearLayout.LayoutParams(-1,-2));gap(body,10);hubTabs();gap(body,8);
         if(hubTab==0)facilities();else if(hubTab==1)food();else hubGuide();
+    }
+    private void refreshHub(){
+        int y=((ScrollView)body.getParent()).getScrollY();hub();ScrollView scroll=(ScrollView)body.getParent();
+        scroll.post(()->scroll.scrollTo(0,y));
     }
     void hubTabs(){
         LinearLayout row=row();String[] names={"시설정보","식당·카페·편의시설","이용 안내"};
         int height=dp(64*Math.max(1,getResources().getConfiguration().fontScale/1.3f));
-        for(int i=0;i<names.length;i++){final int tab=i;boolean active=hubTab==i;LinearLayout cell=column();Button button=button(i==1?"식당·카페\n편의시설":names[i],0,active?GREEN:SUB,()->{hubTab=tab;floor=null;hub();});button.setContentDescription(names[i]);button.setTextSize(14);button.setMaxLines(3);button.setGravity(Gravity.CENTER);button.setPadding(dp(4),dp(4),dp(4),dp(4));button.setTypeface(null,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);button.setSelected(active);cell.addView(button,new LinearLayout.LayoutParams(-1,height));View underline=new View(this);underline.setBackgroundColor(active?GREEN:0);cell.addView(underline,new LinearLayout.LayoutParams(-1,dp(3)));row.addView(cell,new LinearLayout.LayoutParams(0,-2,1));}
+        for(int i=0;i<names.length;i++){final int tab=i;boolean active=hubTab==i;LinearLayout cell=column();Button button=button(i==1?"식당·카페\n편의시설":names[i],active?MINT:0,active?GREEN:SUB,()->{if(hubTab==tab)return;hubTab=tab;floor=null;refreshHub();});button.setContentDescription(names[i]);button.setTextSize(14);button.setMaxLines(3);button.setGravity(Gravity.CENTER);button.setPadding(dp(4),dp(4),dp(4),dp(4));button.setTypeface(null,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);button.setSelected(active);cell.addView(button,new LinearLayout.LayoutParams(-1,height));View underline=new View(this);underline.setBackgroundColor(active?GREEN:0);cell.addView(underline,new LinearLayout.LayoutParams(-1,dp(3)));row.addView(cell,new LinearLayout.LayoutParams(0,-2,1));}
         body.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
     void facilities(){studyRooms(body);selectable(body,"연구실·지도교수·시설 검색","",R.drawable.ic_search,()->show(()->floorDirectory(false),true));heading(body,"층별로 둘러보기");paragraph(body,"필요한 공간을 고르면 자세히 볼 수 있어요");List<String> kinds=new ArrayList<>();kinds.add("전체");for(String k:new String[]{"약국","편의점","카페","식당","은행·ATM"})if(!directory.inBuilding(building,k).isEmpty())kinds.add(k);chips(body,kinds.toArray(new String[0]),Math.max(0,kinds.indexOf(category)),n->{category=n==0?null:kinds.get(n);floor=null;hub();});

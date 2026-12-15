@@ -19,6 +19,7 @@ public final class MainActivity extends UiActivity {
     LostFoundScreen lostFound;
     CommunityScreen community;
     private FrameLayout content;
+    private LinearLayout navigation;
     AccountScreen accounts;
     private boolean preview,authPending,returnToQuestsAfterLogin;
     private String pageUser="";
@@ -40,37 +41,41 @@ public final class MainActivity extends UiActivity {
         preview=BuildConfig.DEBUG&&getIntent().getBooleanExtra("preview_content",false)&&getIntent().getData()==null;
         if(preview)buildAuthenticated();
         else if(getIntent().getData()!=null)authCallback(getIntent().getData().toString());
-        else {buildAuthenticated();handlePublicIntent();}
+        else {
+            buildAuthenticated();
+            if(saved!=null&&saved.containsKey("publicTab"))showTab(saved.getString("publicTab"));
+            handlePublicIntent();
+        }
     }
     void setScreen(View view){
-        FrameLayout root=new FrameLayout(this);root.setBackgroundColor(AccountScreen.CANVAS);
-        root.setOnApplyWindowInsetsListener((v,insets)->{
-            int top=Build.VERSION.SDK_INT>=30?insets.getInsets(WindowInsets.Type.statusBars()).top:insets.getSystemWindowInsetTop();
-            int bottom=Build.VERSION.SDK_INT>=30?insets.getInsets(WindowInsets.Type.navigationBars()).bottom:insets.getSystemWindowInsetBottom();
-            v.setPadding(0,top,0,bottom);return insets;
-        });
-        if(view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);
-        root.addView(view,new FrameLayout.LayoutParams(-1,-1));setContentView(root);
+        insetScreen(view);
+    }
+    @Override void onKeyboardVisibilityChanged(boolean visible){
+        if(navigation!=null)navigation.setVisibility(visible?View.GONE:View.VISIBLE);
     }
     void clearPages(){
         dismissDialogs();
-        if(home!=null)home.destroy();home=null;quests=null;lostFound=null;community=null;restaurants=null;content=null;pages.clear();tabs.clear();campus.quests.clear();pageUser="";
+        if(home!=null)home.destroy();home=null;quests=null;lostFound=null;community=null;restaurants=null;content=null;navigation=null;pages.clear();tabs.clear();campus.quests.clear();pageUser="";
     }
     void showAccount(){
         if(accountDialog!=null)accountDialog.dismiss();preview=false;clearPages();setScreen(accounts.view);accounts.current();accounts.loadPolicies();
     }
     void buildAuthenticated(){
         clearPages();pageUser=service.userId();
-        LinearLayout root=column();root.setBackgroundColor(BG);
+        LinearLayout root=column();root.setBackgroundColor(WHITE);
         setScreen(root);
         content=new FrameLayout(this);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout nav=row();nav.setBackgroundColor(WHITE);nav.setPadding(0,dp(9),0,dp(5));nav.setElevation(dp(1));root.addView(nav);
-        String[][] destinations={{"home","⌂","홈"},{"dining","♨","식당"},{"quests","◇","게임"}};
-        for(String[] entry:destinations){
-            Button b=button(entry[2],0,SUB,()->showTab(entry[0]));b.setTextSize(10);b.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);b.setPadding(0,0,0,0);b.setContentDescription(entry[2]);b.setElevation(0);
-            int res=entry[0].equals("home")?R.drawable.ic_house:entry[0].equals("quests")?R.drawable.ic_zap:entry[0].equals("dining")?R.drawable.ic_utensils:entry[0].equals("lostFound")?R.drawable.ic_package:entry[0].equals("community")?R.drawable.ic_messages_square:R.drawable.ic_circle_user_round;
-            android.graphics.drawable.Drawable icon=icon(res,20,SUB);b.setCompoundDrawables(null,icon,null,null);b.setCompoundDrawablePadding(dp(5));
-            nav.addView(b,new LinearLayout.LayoutParams(0,dp(44),1));tabs.put(entry[0],b);
+        navigation=column();navigation.setBackgroundColor(WHITE);divider(navigation,LINE);
+        LinearLayout nav=row();nav.setPadding(dp(6),dp(4),dp(6),dp(4));navigation.addView(nav);root.addView(navigation);
+        String[] destinations={"home","dining","quests"}, labels={"홈","식당","게임"};
+        int[] icons={R.drawable.ic_house,R.drawable.ic_utensils,R.drawable.ic_zap};
+        for(int i=0;i<destinations.length;i++){
+            String destination=destinations[i];Button b=button(labels[i],0,SUB,()->showTab(destination));
+            b.setTextSize(12);b.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);
+            b.setPadding(0,dp(6),0,dp(5));b.setContentDescription(labels[i]);b.setMinimumHeight(dp(52));
+            b.setCompoundDrawables(null,icon(icons[i],20,SUB),null,null);b.setCompoundDrawablePadding(dp(3));
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);params.setMargins(dp(4),0,dp(4),0);
+            nav.addView(b,params);tabs.put(destination,b);
         }
         home=new HomeMap(this);quests=new QuestScreen(this);lostFound=new LostFoundScreen(this);community=new CommunityScreen(this);
         pages.put("home",home.view);pages.put("quests",quests.view);pages.put("lostFound",lostFound.view);
@@ -98,10 +103,21 @@ public final class MainActivity extends UiActivity {
         if(!next.equals("me")&&!pages.containsKey(next))next="home";
         View current=pages.get(next);
         if(next.equals(tab)&&current!=null&&current.getVisibility()==View.VISIBLE)return;
+        View focused=getCurrentFocus();
+        if(focused instanceof EditText){
+            getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(focused.getWindowToken(),0);
+            focused.clearFocus();
+        }
         if(home!=null)home.stop();
         tab=next;if(next.equals("me"))drawMe();
         for(Map.Entry<String,View> p:pages.entrySet())p.getValue().setVisibility(p.getKey().equals(next)?View.VISIBLE:View.GONE);
-        for(Map.Entry<String,Button> p:tabs.entrySet()){boolean selected=p.getKey().equals(next);int color=selected?(next.equals("dining")?DiningScreen.ACCENT:TEAL):SUB;p.getValue().setTextColor(color);p.getValue().setSelected(selected);p.getValue().getCompoundDrawables()[1].setTint(color);}
+        for(Map.Entry<String,Button> p:tabs.entrySet()){
+            boolean selected=p.getKey().equals(next),food=p.getKey().equals("dining");
+            int color=selected?(food?DiningScreen.ACCENT:TEAL):SUB;
+            int fill=selected?(food?0xFFFCEDE3:TEAL_WASH):WHITE;
+            Button button=p.getValue();button.setTextColor(color);button.setSelected(selected);button.getCompoundDrawables()[1].setTint(color);
+            button.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x160F7F74),shape(fill,14),null));
+        }
         if(next.equals("home"))home.start();
         if(next.equals("lostFound"))lostFound.refresh(false);
         if(next.equals("community"))community.refresh(false);
@@ -123,6 +139,7 @@ public final class MainActivity extends UiActivity {
 
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);
+        if(home!=null&&tabs.containsKey(tab)&&!returnToQuestsAfterLogin)out.putString("publicTab",tab);
         out.putBoolean("returnToQuestsAfterLogin",returnToQuestsAfterLogin);
     }
 
@@ -180,7 +197,7 @@ public final class MainActivity extends UiActivity {
             try{if(conn.getResponseCode()!=200)throw new IllegalStateException("식단 연결 실패");try(java.io.InputStream in=conn.getInputStream()){return new JSONObject(AppData.read(in));}}finally{conn.disconnect();}
         },fresh->{dining.updateDining(fresh);fetchedDining=System.currentTimeMillis();if(restaurants!=null)restaurants.renderList();},error->{});
     }
-    void back(){if(accounts!=null&&accounts.working)return;if(home==null){if(accounts!=null&&!accounts.mode.equals("login")&&!service.signedIn())accounts.switchMode("login");else if(returnToQuestsAfterLogin&&!authPending){returnToQuestsAfterLogin=false;buildAuthenticated();showTab("quests");}else finish();return;}if(!tab.equals("home"))showTab("home");else if(home.closeSheet()){}else finish();}
+    void back(){if(accounts!=null&&accounts.working)return;if(home==null){if(accounts!=null&&!accounts.mode.equals("login")&&!service.signedIn())accounts.switchMode("login");else if(returnToQuestsAfterLogin&&!authPending){returnToQuestsAfterLogin=false;buildAuthenticated();showTab("quests");}else finish();return;}if(!tab.equals("home"))showTab("home");else if(!home.dismissSearch()&&!home.closeSheet())finish();}
     @android.annotation.SuppressLint("GestureBackNavigation") // API 33+ uses the registered OnBackInvokedCallback above.
     @Override public void onBackPressed(){back();}
     @Override protected void onResume(){super.onResume();if(home!=null&&!authPending&&tab.equals("home"))home.start();if(home!=null&&dining!=null)refreshDining();if(quests!=null&&tab.equals("quests"))quests.renderList();}
