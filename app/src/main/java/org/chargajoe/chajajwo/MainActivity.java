@@ -20,7 +20,7 @@ public final class MainActivity extends UiActivity {
     CommunityScreen community;
     private FrameLayout content;
     AccountScreen accounts;
-    private boolean preview,authPending;
+    private boolean preview,authPending,returnToQuestsAfterLogin;
     private String pageUser="";
     private Runnable sessionListener;
     private AlertDialog accountDialog;
@@ -31,6 +31,7 @@ public final class MainActivity extends UiActivity {
     private final OnBackInvokedCallback back=this::back;
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        returnToQuestsAfterLogin=saved!=null&&saved.getBoolean("returnToQuestsAfterLogin");
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         ChajajwoApplication application=(ChajajwoApplication)getApplication();
         dining=application.dining();service=application.account();campus=application.campus();accounts=new AccountScreen(this);
@@ -64,8 +65,7 @@ public final class MainActivity extends UiActivity {
         setScreen(root);
         content=new FrameLayout(this);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout nav=row();nav.setBackgroundColor(WHITE);nav.setPadding(0,dp(9),0,dp(5));nav.setElevation(dp(1));root.addView(nav);
-        // Current iOS main is the public home/dining build, per the requested 1:1 port.
-        String[][] destinations={{"home","⌂","홈"},{"dining","♨","식당"}};
+        String[][] destinations={{"home","⌂","홈"},{"dining","♨","식당"},{"quests","◇","게임"}};
         for(String[] entry:destinations){
             Button b=button(entry[2],0,SUB,()->showTab(entry[0]));b.setTextSize(10);b.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);b.setPadding(0,0,0,0);b.setContentDescription(entry[2]);b.setElevation(0);
             int res=entry[0].equals("home")?R.drawable.ic_house:entry[0].equals("quests")?R.drawable.ic_zap:entry[0].equals("dining")?R.drawable.ic_utensils:entry[0].equals("lostFound")?R.drawable.ic_package:entry[0].equals("community")?R.drawable.ic_messages_square:R.drawable.ic_circle_user_round;
@@ -75,11 +75,17 @@ public final class MainActivity extends UiActivity {
         home=new HomeMap(this);quests=new QuestScreen(this);lostFound=new LostFoundScreen(this);community=new CommunityScreen(this);
         pages.put("home",home.view);pages.put("quests",quests.view);pages.put("lostFound",lostFound.view);
         for(View page:pages.values()){content.addView(page,new FrameLayout.LayoutParams(-1,-1));page.setVisibility(View.GONE);}
-        showTab(BuildConfig.DEBUG && getIntent().hasExtra("screen")?getIntent().getStringExtra("screen"):"home");
+        String start=BuildConfig.DEBUG && getIntent().hasExtra("screen")?getIntent().getStringExtra("screen"):"home";
+        if (returnToQuestsAfterLogin && service.ready()) {
+            returnToQuestsAfterLogin=false;
+            start="quests";
+        }
+        showTab(start);
         refreshDining();
     }
     @Override protected void onNewIntent(android.content.Intent intent){super.onNewIntent(intent);setIntent(intent);if(intent.getData()!=null)authCallback(intent.getData().toString());else handlePublicIntent();}
     void handlePublicIntent(){
+        if(getIntent().getBooleanExtra("open_game",false)&&quests!=null){getIntent().removeExtra("open_game");showTab("quests");}
         String foodId=getIntent().getStringExtra("food");if(foodId!=null&&home!=null){getIntent().removeExtra("food");AppData.Place place=dining.place(foodId);if(place!=null){showTab("home");home.showFood(place);}}
     }
     void authCallback(String value){
@@ -87,7 +93,7 @@ public final class MainActivity extends UiActivity {
         async(()->{service.callback(value);return true;},ok->{authPending=false;getIntent().setData(null);if(service.ready())buildAuthenticated();else accountChanged();},error->{authPending=false;getIntent().setData(null);if(service.ready()){buildAuthenticated();toast(error);}else{showAccount();accounts.message=error;accounts.render();}});
     }
     void showTab(String next){
-        if(!next.equals("home")&&!next.equals("dining")&&!preview&&!service.ready()){auth(()->{});return;}
+        if(!next.equals("home")&&!next.equals("dining")&&!next.equals("quests")&&!preview&&!service.ready()){auth(()->{});return;}
         if(next.equals("dining"))restaurants();
         if(!next.equals("me")&&!pages.containsKey(next))next="home";
         if(home!=null)home.stop();
@@ -109,6 +115,20 @@ public final class MainActivity extends UiActivity {
     void auth(Runnable done){auth(false,done);}
     void auth(boolean signup,Runnable done){showAccount();if(signup)accounts.switchMode("signup");}
     void requireAccount(Runnable done){if(service.ready())done.run();else auth(done);}
+    void requireQuestAccount(Runnable done){
+        if(service.ready())done.run();
+        else {returnToQuestsAfterLogin=true;auth(done);}
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out){
+        super.onSaveInstanceState(out);
+        out.putBoolean("returnToQuestsAfterLogin",returnToQuestsAfterLogin);
+    }
+
+    @Override protected void onActivityResult(int request,int result,android.content.Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==TreasureActivity.QUEST_REQUEST&&quests!=null)quests.finishVisit(result,data);
+    }
     void drawMe(){
         View previous=pages.remove("me");if(previous!=null)content.removeView(previous);
         LinearLayout c=page();c.setPadding(dp(20),0,dp(20),dp(24));
@@ -159,10 +179,10 @@ public final class MainActivity extends UiActivity {
             try{if(conn.getResponseCode()!=200)throw new IllegalStateException("식단 연결 실패");try(java.io.InputStream in=conn.getInputStream()){return new JSONObject(AppData.read(in));}}finally{conn.disconnect();}
         },fresh->{dining.updateDining(fresh);fetchedDining=System.currentTimeMillis();if(restaurants!=null)restaurants.renderList();},error->{});
     }
-    void back(){if(accounts!=null&&accounts.working)return;if(home==null){if(accounts!=null&&!accounts.mode.equals("login")&&!service.signedIn())accounts.switchMode("login");else finish();return;}if(!tab.equals("home"))showTab("home");else if(home.closeSheet()){}else finish();}
+    void back(){if(accounts!=null&&accounts.working)return;if(home==null){if(accounts!=null&&!accounts.mode.equals("login")&&!service.signedIn())accounts.switchMode("login");else if(returnToQuestsAfterLogin&&!authPending){returnToQuestsAfterLogin=false;buildAuthenticated();showTab("quests");}else finish();return;}if(!tab.equals("home"))showTab("home");else if(home.closeSheet()){}else finish();}
     @android.annotation.SuppressLint("GestureBackNavigation") // API 33+ uses the registered OnBackInvokedCallback above.
     @Override public void onBackPressed(){back();}
-    @Override protected void onResume(){super.onResume();if(home!=null&&!authPending&&tab.equals("home"))home.start();if(home!=null&&dining!=null)refreshDining();}
+    @Override protected void onResume(){super.onResume();if(home!=null&&!authPending&&tab.equals("home"))home.start();if(home!=null&&dining!=null)refreshDining();if(quests!=null&&tab.equals("quests"))quests.renderList();}
     @Override protected void onPause(){if(home!=null)home.stop();super.onPause();}
     @Override protected void onDestroy(){if(home!=null)home.destroy();if(service!=null)service.unlisten(sessionListener);super.onDestroy();}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(home!=null)home.permissionResult();}

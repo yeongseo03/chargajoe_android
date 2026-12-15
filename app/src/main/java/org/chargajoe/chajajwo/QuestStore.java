@@ -10,6 +10,10 @@ final class QuestStore {
     final Map<String,String> progress = new HashMap<>();
     QuestStore(JSONArray rows) { for(int i=0;i<rows.length();i++) quests.add(rows.optJSONObject(i)); }
     void clear(){quests.clear();progress.clear();}
+    JSONObject find(String id) {
+        for (JSONObject quest : quests) if (quest.optString("id").equals(id)) return quest;
+        return null;
+    }
     void replace(JSONArray rows) throws Exception {
         List<JSONObject> mapped=new ArrayList<>();
         for(int i=0;i<rows.length();i++)mapped.add(normalize(rows.getJSONObject(i)));
@@ -23,9 +27,30 @@ final class QuestStore {
         return q;
     }
     static boolean valid(JSONObject q) {
-        return !q.optString("title").trim().isEmpty() && q.optInt("reward")>0 && q.optInt("reward")<=1_000_000
+        return q!=null && !q.optString("title").trim().isEmpty() && q.optInt("reward")>0 && q.optInt("reward")<=1_000_000
             && Double.isFinite(q.optDouble("latitude")) && Math.abs(q.optDouble("latitude"))<=90
             && Double.isFinite(q.optDouble("longitude")) && Math.abs(q.optDouble("longitude"))<=180;
+    }
+    static boolean recommendable(JSONObject q) {
+        return valid(q) && "open".equals(q.optString("status")) && !q.optBoolean("is_mine")
+                && (!participating(q) || "resultReward".equals(q.optString("mode"))
+                    && "rejected".equals(q.optString("my_participation_status")));
+    }
+
+    static boolean participating(JSONObject q) {
+        String status = q.optString("my_participation_status");
+        return !q.isNull("my_participation_status") && !status.isEmpty() && !"null".equals(status);
+    }
+
+    static boolean canSubmit(JSONObject q) {
+        return valid(q) && !q.optBoolean("is_mine") && (
+                "firstCome".equals(q.optString("mode")) && "assigned".equals(q.optString("status"))
+                    && q.optString("my_participation_status").matches("accepted|rejected")
+                || recommendable(q) && "resultReward".equals(q.optString("mode")));
+    }
+    static String locationLabel(JSONObject q,String field){
+        String place=q.optString(field);int meters=q.optInt("distance",-1);
+        return meters<0?place:place+" · "+meters+"m";
     }
     static String category(JSONObject q) {
         switch(q.optString("category")) {case "printDelivery": return "인쇄·전달";case "lost":return "분실물 찾기";default:return "심부름";}

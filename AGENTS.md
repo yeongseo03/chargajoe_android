@@ -1,5 +1,16 @@
 # Android follows iOS main
 
+## Explicit AR game and campus quests (2026-12-15)
+
+Keep the public Game tab and connect the original treasure game with quest
+requests, solutions and map pins. Use the existing account-gated quest RPCs for
+requests, participation, result review and transactions. Keep the optional AR
+visit separate from explicit result submission and treasure discovery. Use local
+timetable data to estimate quest detours between adjacent classes. Preserve the
+previous task/reminder removal and do not send timetable data to the server.
+Run `quest-game` instrumentation and the original `parity` treasure checks after
+changes to this flow.
+
 ## Explicit dining-screen feedback (2026-11-29)
 
 The user selected the first menu-comparison concept: white grouped lists,
@@ -60,7 +71,8 @@ The user requested a complete port of latest iOS main into Android and pushing
 the result. Latest main is the public home/dining two-tab build. That explicit
 request supersedes the historical account-first and five-tab presentation below;
 keep private account APIs and stored user data, but do not insert old account or
-quest screens into the new public launch. The catalog now lives in Core/Resources.
+quest screens into the new public launch, except for the explicit public Game tab
+added on 2026-12-15. The catalog now lives in Core/Resources.
 The PR #16 resource override is reconciled into current main. Preserve the separate
 Android Kakao key and the shuttle source-age/outlier protections. Follow current
 iOS's confirmed-movement and 180-second parked-vehicle visibility rules.
@@ -72,8 +84,9 @@ and pushing tested Android source changes. Do not change the iOS repository.
 Read sync/README.md before a synchronization. SwiftUI and Android Java require
 semantic porting; copying Swift files or updating a revision is never sufficient
 for a native feature change. Preserve source behavior, Korean copy, validation,
-navigation, accessibility, location lifecycle, and offline fallback. In particular,
-quests are session-only demos until iOS changes that behavior.
+navigation, accessibility, location lifecycle, and offline fallback. The public
+iOS demo and the existing Android account quest RPCs have different behavior.
+Follow the 2026-12-15 Android override for the Game tab.
 
 Use only iOS's public Supabase configuration and RPC contracts. Do not run SQL
 migrations, transfer existing production users/data, deploy a release to Google

@@ -20,6 +20,7 @@ import java.util.concurrent.*;
 import org.json.*;
 
 final class HomeMap implements LocationListener,SensorEventListener {
+    static final int QUEST_FILTER=6;
     final MainActivity a;final FrameLayout view,mapBox;final LinearLayout top,sheet,filters,results;
     private MapView mapView;private KakaoMap map;private LabelLayer layer,vehicleLayer,treasureLayer;private View fallbackView;
     private final Map<String,Label> markers=new HashMap<>(),vehicles=new HashMap<>(),foxes=new HashMap<>();private long wanderedAt;
@@ -104,16 +105,26 @@ final class HomeMap implements LocationListener,SensorEventListener {
         renderFilters();renderSheet();
     }
     void renderFilters(){
+        int scrollX=filters.getChildAt(0)==null?0:filters.getChildAt(0).getScrollX();
         filters.removeAllViews();HorizontalScrollView scroll=new HorizontalScrollView(a);scroll.setHorizontalScrollBarEnabled(false);scroll.setClipToPadding(false);LinearLayout row=a.row();row.setPadding(0,a.dp(4),0,a.dp(4));scroll.addView(row);
         String[] names={"전체","식당","편의시설","셔틀·버스"};int[] ids={0,3,5,4};int[] symbols={R.drawable.ic_grid_2x2,R.drawable.ic_utensils,R.drawable.ic_shopping_bag,R.drawable.ic_bus_front};
         for(int i=0;i<names.length;i++){final int index=ids[i];boolean on=index==filter;Button b=a.button(names[i],on?UiActivity.TEAL:UiActivity.WHITE,on?UiActivity.WHITE:UiActivity.INK,()->{
             chooseFilter(index);
         });a.leadingIcon(b,symbols[i],18,on?UiActivity.WHITE:UiActivity.INK);b.setSelected(on);b.setPadding(a.dp(16),0,a.dp(16),0);b.setElevation(a.dp(2));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,a.dp(44));p.rightMargin=a.dp(8);row.addView(b,p);}
-        Button study=a.button("스터디룸",UiActivity.WHITE,UiActivity.INK,()->StudyRoomsActivity.open(a,null));a.leadingIcon(study,R.drawable.ic_clock,18,UiActivity.TEAL);study.setElevation(a.dp(2));LinearLayout.LayoutParams studyParams=new LinearLayout.LayoutParams(-2,a.dp(44));studyParams.rightMargin=a.dp(8);row.addView(study,2,studyParams);filters.addView(scroll);
+        Button study=a.button("스터디룸",UiActivity.WHITE,UiActivity.INK,()->StudyRoomsActivity.open(a,null));a.leadingIcon(study,R.drawable.ic_clock,18,UiActivity.TEAL);study.setElevation(a.dp(2));LinearLayout.LayoutParams studyParams=new LinearLayout.LayoutParams(-2,a.dp(44));studyParams.rightMargin=a.dp(8);row.addView(study,2,studyParams);
+        boolean questSelected=filter==QUEST_FILTER;
+        Button quests=a.button("의뢰 지도",questSelected?UiActivity.TEAL:UiActivity.WHITE,questSelected?UiActivity.WHITE:UiActivity.INK,()->chooseFilter(QUEST_FILTER));
+        a.leadingIcon(quests,R.drawable.ic_zap,18,questSelected?UiActivity.WHITE:UiActivity.INK);
+        quests.setSelected(questSelected);quests.setElevation(a.dp(2));
+        LinearLayout.LayoutParams questParams=new LinearLayout.LayoutParams(-2,a.dp(44));questParams.rightMargin=a.dp(8);row.addView(quests,3,questParams);
+        filters.addView(scroll);
+        if(questSelected)scroll.post(()->scroll.scrollTo(Math.max(scrollX,quests.getRight()-scroll.getWidth()+a.dp(8)),0));
+        else if(scrollX>0)scroll.post(()->scroll.scrollTo(scrollX,0));
     }
     void chooseFilter(int index){
-        filter=index==5&&filter==5?0:index;index=filter;amenityKind=null;lostOnly=false;selected=null;selectedId="";selectedKind=index==5?"amenities":index==4?"buses":"";detent=index==5||index==4?1:0;
+        filter=index==5&&filter==5?0:index;index=filter;amenityKind=null;lostOnly=false;selected=null;selectedId="";selectedKind=index==5?"amenities":index==4?"buses":index==QUEST_FILTER?"quests":"";detent=index==5||index==4?1:0;
         shuttleText=null;renderSheet();refreshMarkers();restartShuttle();shuttleSummary();if(index==4)showShuttleRoute();
+        if(index==QUEST_FILTER&&a.quests!=null)a.quests.refresh(false);
     }
     void showShuttleRoute(){
         view.post(()->{
@@ -159,7 +170,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
                 }));
                 map.setOnCameraMoveStartListener((m,g)->moving=true);
                 map.setOnCameraMoveEndListener((m,p,g)->a.runOnUiThread(()->{moving=false;refreshMarkers();}));
-                a.runOnUiThread(()->{if(attempt!=mapGeneration||a.isDestroyed())return;mapView.setContentDescription("서울대 캠퍼스 지도");clearFallback();zoomControls.setVisibility(View.VISIBLE);locate.setVisibility(View.VISIBLE);refreshMarkers();updateUser();positionControls();if(filter==4)view.post(HomeMap.this::showShuttleRoute);});
+                a.runOnUiThread(()->{if(attempt!=mapGeneration||a.isDestroyed())return;mapView.setContentDescription("서울대 캠퍼스 지도");clearFallback();zoomControls.setVisibility(View.VISIBLE);locate.setVisibility(View.VISIBLE);refreshMarkers();updateUser();positionControls();if(filter==4)view.post(HomeMap.this::showShuttleRoute);if("quest".equals(selectedKind)&&selected!=null)focus(selected.optDouble("latitude"),selected.optDouble("longitude"));});
             }
             public LatLng getPosition(){return LatLng.from(37.4600,126.9520);}
             public int getZoomLevel(){return 15;}
@@ -238,8 +249,39 @@ final class HomeMap implements LocationListener,SensorEventListener {
         }
         if(selectedKind.equals("building")&&selected!=null)marker("building:"+selected.optString("id"),selected.optDouble("latitude"),selected.optDouble("longitude"),buildingIcon(),.98f);
         if(filter==5&&map.getZoomLevel()>=14){Map<String,List<PlaceDirectory.Amenity>> groups=new LinkedHashMap<>();for(PlaceDirectory.Amenity item:directory.browse(amenityKind))groups.computeIfAbsent(item.building.optString("id"),key->new ArrayList<>()).add(item);for(List<PlaceDirectory.Amenity> group:groups.values()){PlaceDirectory.Amenity first=group.get(0);JSONObject b=first.building;String caption=map.getZoomLevel()>=17?(group.size()==1?first.name():b.optString("name")):"";Bitmap pin=amenityIcon(first.kind(),group.size(),caption);marker("amenity:"+b.optString("id"),b.optDouble("latitude"),b.optDouble("longitude"),pin,a.dp(25)/(float)pin.getWidth(),.5f);}}
+        if(filter==QUEST_FILTER)refreshQuestMarkers();
         refreshTreasures();
         layoutMarkers();
+    }
+    private void refreshQuestMarkers(){
+        int zoom=map.getZoomLevel();
+        List<JSONObject> visible=new ArrayList<>();
+        for(JSONObject quest:a.campus.quests.quests){
+            if(QuestStore.valid(quest)&&quest.optString("status").matches("open|assigned"))visible.add(quest);
+        }
+        if("quest".equals(selectedKind)&&QuestStore.valid(selected)){
+            String id=selected.optString("id");
+            visible.removeIf(row->id.equals(row.optString("id")));
+            addQuestMarker(Collections.singletonList(selected),zoom,true);
+        }
+        for(List<JSONObject> group:QuestStore.groups(visible,zoom))addQuestMarker(group,zoom,false);
+    }
+    private void addQuestMarker(List<JSONObject> group,int zoom,boolean focused){
+        JSONObject first=group.get(0);
+        String id="quest:"+first.optString("id")+"-";
+        questGroups.put(id,group);
+        double latitude=0,longitude=0;
+        for(JSONObject quest:group){latitude+=quest.optDouble("latitude");longitude+=quest.optDouble("longitude");}
+        Bitmap pin=questPin(first,group.size(),zoom,focused);
+        marker(id,latitude/group.size(),longitude/group.size(),pin,group.size()>1||!focused&&zoom<=14?.5f:.86f);
+    }
+    void questFeedChanged(){
+        if(filter!=QUEST_FILTER)return;
+        if("quest".equals(selectedKind)&&selected!=null){
+            JSONObject current=a.campus.quests.find(selected.optString("id"));
+            if(current!=null)selected=current;
+        }
+        renderSheet();refreshMarkers();
     }
     void addRecords(JSONArray rows,String prefix,int color,String symbol){
         for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);String id=prefix+row.optString("id");records.put(id,row);
@@ -316,7 +358,19 @@ final class HomeMap implements LocationListener,SensorEventListener {
         }
         String id=BuildingHitTest.select(point.x/density,point.y/density,coordinate.latitude,coordinate.longitude,map.getZoomLevel(),targets);
         if(id!=null){lastMapItemTapAt=SystemClock.elapsedRealtime();selectBuilding(a.campus.catalog.find(id),true);}
-        else{selected=null;food=null;selectedKind="";selectedId="";detent=0;renderSheet();refreshMarkers();}
+        else{selected=null;food=null;selectedKind=filter==QUEST_FILTER?"quests":"";selectedId="";detent=0;renderSheet();refreshMarkers();}
+    }
+    void showQuestOnMap(JSONObject quest){
+        if(!a.tab.equals("home"))a.showTab("home");
+        if(filter!=QUEST_FILTER)chooseFilter(QUEST_FILTER);
+        questPreview(quest);
+        search.setText("");search.clearFocus();
+        focus(quest.optDouble("latitude"),quest.optDouble("longitude"));
+    }
+    boolean canVisit(JSONObject quest){
+        if(location==null||!location.hasAccuracy()||location.getAccuracy()>50)return false;
+        long age=SystemClock.elapsedRealtimeNanos()-location.getElapsedRealtimeNanos();
+        return age>=0&&age<=30_000_000_000L&&TreasureStore.nearby(quest,location.getLatitude(),location.getLongitude());
     }
     void questPreview(JSONObject q){selected=q;selectedKind="quest";selectedId="quest:"+q.optString("id")+"-";detent=1;renderSheet();refreshMarkers();}
     void showFood(AppData.Place place){food=place;selected=null;selectedKind="food";selectedId="food:"+place.id;filter=0;lostOnly=false;detent=1;focus(place.lat,place.lng);renderSheet();refreshMarkers();}
@@ -325,10 +379,22 @@ final class HomeMap implements LocationListener,SensorEventListener {
         FrameLayout.LayoutParams sp=(FrameLayout.LayoutParams)sheet.getLayoutParams();sp.setMargins(0,0,0,0);
         boolean preview=selectedKind.equals("quest")&&selected!=null;
         if(preview){
-            sheet.setPadding(a.dp(16),a.dp(16),a.dp(16),a.dp(16));sp.setMargins(a.dp(12),0,a.dp(12),a.dp(12));sp.height=a.dp(132);sheet.setLayoutParams(sp);sheet.setVisibility(View.VISIBLE);
+            sheet.setPadding(a.dp(16),a.dp(12),a.dp(16),a.dp(12));sp.setMargins(a.dp(12),0,a.dp(12),a.dp(12));sp.height=-2;sheet.setLayoutParams(sp);sheet.setVisibility(View.VISIBLE);
             int color=QuestScreen.accent(selected);LinearLayout row=a.row();ImageView icon=a.image(QuestScreen.symbol(selected),22,color);icon.setBackground(a.shape((color&0xFFFFFF)|0x19000000,12));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(a.dp(40),a.dp(40));ip.rightMargin=a.dp(10);row.addView(icon,ip);
-            LinearLayout names=a.column();TextView title=a.text(selected.optString("title"),15,UiActivity.INK,true);title.setMaxLines(2);names.addView(title);a.gap(names,4);names.addView(a.text(selected.optString("place")+" · "+selected.optInt("distance")+"m",12,UiActivity.SUB,false));row.addView(names,new LinearLayout.LayoutParams(0,-2,1));row.addView(a.iconButton(R.drawable.ic_x,"퀘스트 미리보기 닫기",UiActivity.SUB,this::closeSheet),new LinearLayout.LayoutParams(a.dp(44),a.dp(44)));sheet.addView(row);a.gap(sheet,12);
-            LinearLayout footer=a.row();footer.addView(a.text(String.format(Locale.KOREA,"%,d원",selected.optInt("reward")),20,color,true),new LinearLayout.LayoutParams(0,-2,1));Button detail=a.button("상세 보기",UiActivity.TEAL,UiActivity.WHITE,()->a.quests.detail(selected));a.leadingIcon(detail,R.drawable.ic_arrow_right,18,UiActivity.WHITE);footer.addView(detail,new LinearLayout.LayoutParams(-2,a.dp(42)));sheet.addView(footer);view.post(this::positionControls);return;
+            LinearLayout names=a.column();TextView title=a.text(selected.optString("title"),15,UiActivity.INK,true);title.setMaxLines(2);names.addView(title);a.gap(names,4);names.addView(a.text(QuestStore.locationLabel(selected,"place"),12,UiActivity.SUB,false));row.addView(names,new LinearLayout.LayoutParams(0,-2,1));row.addView(a.iconButton(R.drawable.ic_x,"퀘스트 미리보기 닫기",UiActivity.SUB,this::closeSheet),new LinearLayout.LayoutParams(a.dp(44),a.dp(44)));sheet.addView(row);a.gap(sheet,12);
+            JSONObject quest=selected;
+            LinearLayout footer=a.row();footer.addView(a.text(String.format(Locale.KOREA,"%,d원",quest.optInt("reward")),20,color,true),new LinearLayout.LayoutParams(0,-2,1));Button detail=a.button("의뢰 상세",UiActivity.TEAL,UiActivity.WHITE,()->a.quests.detail(quest));footer.addView(detail,new LinearLayout.LayoutParams(-2,a.dp(48)));sheet.addView(footer);
+            if(QuestStore.canSubmit(quest))a.groupRow(sheet,"AR로 현장 확인",R.drawable.ic_package,()->{
+                if(!a.quests.beginVisit(quest))a.toast("정확한 위치를 허용한 뒤 의뢰 장소 50m 안에서 다시 눌러 주세요.");
+            });
+            view.post(this::positionControls);return;
+        }
+        if(selectedKind.equals("quests")){
+            sheet.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(8));sp.height=-2;
+            sheet.setLayoutParams(sp);sheet.setVisibility(View.VISIBLE);
+            a.groupRow(sheet,"캠퍼스 퀘스트 목록",R.drawable.ic_zap,()->a.showTab("quests"));
+            if(a.quests!=null)a.note(sheet,a.quests.mapStatus());
+            view.post(this::positionControls);return;
         }
         if(selectedKind.isEmpty()||selectedKind.equals("building")){sheet.setVisibility(View.GONE);sp.height=0;sheet.setLayoutParams(sp);view.post(this::positionControls);return;}
         sheet.setVisibility(View.VISIBLE);
