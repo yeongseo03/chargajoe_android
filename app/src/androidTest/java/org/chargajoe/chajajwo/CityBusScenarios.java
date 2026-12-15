@@ -37,9 +37,14 @@ final class CityBusScenarios {
             home=activity.home;require(home!=null&&value(()->get(home,"map")!=null),"Native Kakao map ready");
             test.runOnMainSync(()->{home.chooseFilter(4);disableNetwork();});SystemClock.sleep(1200);capture("01-live-source-status");
             test.runOnMainSync(()->{
+                checks.add("Cleared "+labels().size()+" live source labels before synthetic replay");
+                // The initial map may receive real buses before the first filter tap.
+                // Preserve the live capture above and isolate the three test vehicles.
+                states().replaceAll((key,state)->new CityBusState(state.route));
                 for(CityBusState state:states().values())apply(state,37.460+(state.route.number.equals("5516")?.004:state.route.number.equals("5513")?-.004:0),126.952,0);
+                home.renderCityBuses();
             });SystemClock.sleep(1000);
-            Map<String,Label> original=value(()->new HashMap<>(labels()));require(original.size()==3,"Three numbered city bus labels appear immediately");
+            Map<String,Label> original=value(()->new HashMap<>(labels()));require(original.size()==3,"Three numbered city bus labels appear immediately; got "+original.size());
             test.runOnMainSync(()->{
                 for(CityBusState state:states().values()){
                     Bitmap icon=home.cityBusIcon(state.route.number);require(icon.getPixel(icon.getWidth()/2,home.a.dp(5))==CityBusFeed.GREEN,"Green city bus icon");
