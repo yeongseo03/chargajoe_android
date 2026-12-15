@@ -1,3 +1,22 @@
+# Android UI review — 2026-12-16
+
+Reviewed the public Home, Dining and Game tabs and the building photo hub,
+study-room directory, timetable, route planner and treasure collection.
+The previous APK was also rendered at 320dp with 200% system text.
+
+| Priority | Observed in the previous APK | Change |
+| --- | --- | --- |
+| P1 | Dining clipped the café label and ran filter buttons past the right edge at 320dp/200%. | The café button grows with its label. All four filters can wrap to the next row. The orange meal selection and white menu comparison remain. |
+| P1 | Fixed-height bottom tabs clipped large labels. | Tab labels can grow vertically, and the bar leaves space for the search keyboard while it is open. |
+| P2 | Shortcut cards and recommendations occupied much of the Game viewport, including while searching. | Two compact shortcuts and the toolbar request action keep actions available. A search shows filters and results. Quest cards use a consistent white surface and separate title, location and reward. |
+| P2 | The reservation action followed the study-room introduction and operating hours. | The action sits under the selected library and its access status. Operating details follow it. |
+| P2 | The building photo sheet could only be expanded by dragging its header. | A labelled toolbar control expands or collapses the sheet. The three building tabs keep their order and scroll position when switched. |
+| P3 | Home's trailing shortcuts were past the wide filter row. Three columns squeezed treasure clues at 320dp. | An always-visible map menu lists filters and shortcuts. Treasure clues wrap in two columns on narrow screens or at larger sizes. |
+
+Native screenshots and verification are recorded in [sync/VERIFICATION.md](sync/VERIFICATION.md).
+
+---
+
 # Integrated campus UI — 2026-11-29
 
 Final native 402dp/100% and 320dp/130% screens were inspected after merging all

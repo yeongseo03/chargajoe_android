@@ -1,3 +1,41 @@
+# Android UI review — 2026-12-16
+
+The Android UI pass covers Home, Dining, Game, building photos and tabs,
+study rooms, the timetable, directions and the treasure collection. The
+[design review](../design-qa.md) records findings from the previous APK and the
+changes made to each screen.
+
+- The iOS contract check, all 83 unit tests, the app and instrumentation APKs,
+  lint (0 errors, 48 warnings) and the release bundle passed locally.
+  The [GitHub Android build](https://github.com/yeongseo03/chargajoe_android/actions/runs/49575052285)
+  passed for application source `f974040125c1645b3d87c5ca8adc01a4abd4818f`.
+- The native UI check passed on Android 16 at 402dp/100% and 320dp/200%.
+  It checks the search keyboard and clear button, touch target dimensions,
+  wrapped labels, dining filter visibility, the quest search layout,
+  the timetable, the reservation action, the building sheet and routing modes.
+  The small-screen check also runs in the native GitHub workflow.
+- Twelve integrated runs also passed at 402dp/100% and 320dp/130%.
+  Each configuration covered building, AR and directions parity, dining,
+  quest game, study rooms, city buses and campus shuttle. The final APK was
+  installed over the previous development build on the emulator. The crash
+  buffer was empty after all 14 runs.
+- [Home at 402dp](screenshots/2026-12-16-ui/home-402.png),
+  [Dining at 320dp/200%](screenshots/2026-12-16-ui/dining-320-font200.png),
+  [Game at 402dp](screenshots/2026-12-16-ui/game-402.png),
+  [quest search at 320dp/200%](screenshots/2026-12-16-ui/game-search-320-font200.png),
+  [building details at 402dp](screenshots/2026-12-16-ui/building-402.png)
+  and [study rooms at 320dp/200%](screenshots/2026-12-16-ui/studyrooms-320-font200.png)
+  were captured on the emulator using the installable APK. The Game screenshot
+  uses a local test timetable and quest.
+
+The signed installable APK supports Android 8.0 or later on ARM64 and ARMv7.
+Its SHA-256 is `a22aab3683b9a7afe18bd849c23959bd0ea94604f52af0f1f04dba9c961ad0c1`.
+Compatibility and integrated flows were checked on an emulator. City-bus
+movement checks use controlled replay coordinates. Physical device behavior,
+field GPS and school account sign-in were outside this verification.
+
+---
+
 # Cleaner map and iOS bus presentation — 2026-12-15
 
 Compared the vehicle presentation and update loop against iOS main
