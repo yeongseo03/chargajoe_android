@@ -4,9 +4,9 @@
 
 ## 설치용 APK
 
-[2026-12-15 AR 게임·캠퍼스 퀘스트 APK 다운로드](https://github.com/yeongseo03/chargajoe_android/releases/download/android-ar-quests-20261215/chargajoe-android-ar-quests-20261215.apk) · Android 8.0 이상, ARM64/ARMv7, 기존 등록 개발 서명.
+[2026-12-15 지도 UI·버스 위치 개선 APK 다운로드](https://github.com/yeongseo03/chargajoe_android/releases/download/android-bus-parity-20261215/chargajoe-android-bus-parity-20261215.apk) · Android 8.0 이상, ARM64/ARMv7, 기존 등록 개발 서명.
 비공개 저장소이므로 GitHub에서 이 저장소에 접근 가능한 계정으로 로그인해야 내려받을 수 있습니다.
-하단 게임 탭에서 AR 보물찾기와 캠퍼스 퀘스트를 엽니다. 79개 단위 테스트와 두 화면 크기의 게임 실행 검증을 통과했습니다. [검증 기록과 제한](sync/VERIFICATION.md)을 확인하세요.
+버스 아이콘, 노선번호와 움직임을 iOS에 맞추고 홈 지도와 교통 화면을 정리했습니다. 83개 단위 테스트와 두 화면 크기의 버스 실행 검증을 통과했습니다. [검증 기록과 제한](sync/VERIFICATION.md)을 확인하세요.
 
 ## 현재 앱
 

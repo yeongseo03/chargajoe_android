@@ -1,3 +1,29 @@
+# Cleaner map and iOS bus presentation — 2026-12-15
+
+Compared the vehicle presentation and update loop against iOS main
+`fd02da6dbbd7f174b402d6c5eb49243b0c5f5516`. Android uses the same vehicle art,
+city route paths, 10-second city poll, zoom 15 vehicle threshold and zoom 17
+number threshold. Labels stay attached to vehicles during movement, and route
+numbers stay upright. City bus interpolation changes the rendered location only.
+Vehicle expiry continues to use the original source timestamp. The simpler
+map controls and transit cards avoid unnecessary view and marker rebuilds.
+
+Contract checks, 83 unit tests, APK builds, lint (0 errors, 55 warnings) and the
+release bundle passed. The [GitHub Android build](https://github.com/yeongseo03/chargajoe_android/actions/runs/49567804282)
+passed on production source `29c301ed63822dbbe4e49efe106bea9fc7a3b7ea`.
+
+API 36 native tests passed at 402dp and 320dp/130% for each city bus. They checked
+rendered labels during the glide, rotation with stable numbering, zoom, filters,
+resume, transient errors and expiry. Early heading samples were taken before
+the five-metre turn threshold. The updated test waits for the threshold while
+the bus is still moving. Existing shuttle, parity, quest game and study rooms
+passed with the same app APK. The crash buffer was empty. Evidence is in
+`screenshots/2026-12-15-transit/`. The initial capture used the live public feed.
+Controlled movement used test coordinates. Physical phones and real vehicle
+position accuracy were not tested in the field.
+
+---
+
 # AR game and campus quests — 2026-12-15
 
 Compared iOS main `fd02da6dbbd7f174b402d6c5eb49243b0c5f5516` with the Android

@@ -1,0 +1,21 @@
+{
+  "app_code": "29c301ed63822dbbe4e49efe106bea9fc7a3b7ea",
+  "ios_bus_reference": "fd02da6dbbd7f174b402d6c5eb49243b0c5f5516",
+  "app_sha256": "9eb3a46e1dece114bc1e9682552f516ce0e79f52a954245d31b05d5027107304",
+  "native_regressions": [
+    "shuttle-402",
+    "parity-402",
+    "quest-game-320-font130",
+    "studyrooms-320-font130"
+  ],
+  "city_bus_cases": [
+    "city-buses-402",
+    "city-buses-320-font130"
+  ],
+  "test_apk_sha256": "c292ace9e3903e67c76dad34a32a7b260aae946451c3c5ee24ef255270add00b",
+  "unit_tests": 83,
+  "lint_errors": 0,
+  "crash_buffer_empty": true,
+  "github_build_run": 49567804282,
+  "evidence": "Captured native Kakao map through Android instrumentation. Bus coordinates during controlled replay are test-only."
+}
