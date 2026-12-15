@@ -96,11 +96,12 @@ public final class MainActivity extends UiActivity {
         if(!next.equals("home")&&!next.equals("dining")&&!next.equals("quests")&&!preview&&!service.ready()){auth(()->{});return;}
         if(next.equals("dining"))restaurants();
         if(!next.equals("me")&&!pages.containsKey(next))next="home";
+        View current=pages.get(next);
+        if(next.equals(tab)&&current!=null&&current.getVisibility()==View.VISIBLE)return;
         if(home!=null)home.stop();
         tab=next;if(next.equals("me"))drawMe();
         for(Map.Entry<String,View> p:pages.entrySet())p.getValue().setVisibility(p.getKey().equals(next)?View.VISIBLE:View.GONE);
         for(Map.Entry<String,Button> p:tabs.entrySet()){boolean selected=p.getKey().equals(next);int color=selected?(next.equals("dining")?DiningScreen.ACCENT:TEAL):SUB;p.getValue().setTextColor(color);p.getValue().setSelected(selected);p.getValue().getCompoundDrawables()[1].setTint(color);}
-        View shown=pages.get(next);shown.setAlpha(.5f);shown.animate().alpha(1).setDuration(140).start();
         if(next.equals("home"))home.start();
         if(next.equals("lostFound"))lostFound.refresh(false);
         if(next.equals("community"))community.refresh(false);

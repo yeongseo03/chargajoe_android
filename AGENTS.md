@@ -46,11 +46,20 @@ layer in All and Shuttle/Bus views during future iOS synchronization. City buses
 use the official Seoul public map HTTPS feed and actual WGS84 coordinates, never
 the shuttle schematic projection. Source vehicle timestamps are in Asia/Seoul;
 replayed data must not renew observations. Keep per-route cancellation, independent
-failure handling, a 20-second polling interval and 90-second source expiry. Empty
+failure handling and 90-second source expiry. Empty
 or failed sources must never generate synthetic production positions. The shuttle
 retains its own blue markers and existing freshness/movement rules. Native QA
 fixtures belong exclusively in androidTest; run the city-buses instrumentation
 scenario as well as existing shuttle regression after map changes.
+
+The 2026-12-15 iOS alignment uses a 10-second city bus poll and the original
+18 by 27 vehicle art at zoom 15 and above. City bus numbers stay upright in
+separate badges at zoom 17 and above. Keep one native label per vehicle and
+update it in place. The official iOS path asset may interpolate its displayed
+position between accepted observations, while the raw coordinates and source
+freshness stay in CityBusState. Keep errors, filter and zoom changes from
+discarding fresh observations. Location fixes update the position arrow and
+nearby treasures without rebuilding map chips and stop markers.
 
 ## Integrated study-room sources (2026-11-29)
 

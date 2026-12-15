@@ -21,6 +21,7 @@ import org.json.*;
 
 final class HomeMap implements LocationListener,SensorEventListener {
     static final int QUEST_FILTER=6;
+    static final int BUS_ZOOM=15, BUS_NUMBER_ZOOM=17;
     final MainActivity a;final FrameLayout view,mapBox;final LinearLayout top,sheet,filters,results;
     private MapView mapView;private KakaoMap map;private LabelLayer layer,vehicleLayer,treasureLayer;private View fallbackView;
     private final Map<String,Label> markers=new HashMap<>(),vehicles=new HashMap<>(),foxes=new HashMap<>();private long wanderedAt;
@@ -34,12 +35,18 @@ final class HomeMap implements LocationListener,SensorEventListener {
     private final Handler clock=new Handler(Looper.getMainLooper());
     private final ExecutorService shuttleNetwork=Executors.newSingleThreadExecutor();
     private ShuttleFeed.Request shuttleRequest;
+    private boolean shuttlePolling;
     private final ExecutorService cityBusNetwork=Executors.newFixedThreadPool(3);
     private final Map<String,CityBusState> cityBuses=new LinkedHashMap<>();
     private final Map<String,CityBusFeed.Request> cityBusRequests=new HashMap<>();
     private final Map<String,Label> cityBusLabels=new HashMap<>();
+    private final Map<String,Label> cityBusNumbers=new HashMap<>();
     private final Map<String,CircularTracker.Point> cityBusPoints=new HashMap<>();
-    private LabelLayer cityBusLayer;private TextView cityBusText;private int cityBusGeneration;private boolean cityBusPolling;
+    private final Map<String,CircularTracker.Point> cityBusHeadings=new HashMap<>();
+    private final CityBusMotion cityBusMotion;
+    private LabelLayer cityBusLayer,cityBusNumberLayer;
+    private TextView cityBusText;private final Map<String,TextView> cityRouteStatus=new LinkedHashMap<>();
+    private int cityBusGeneration;private boolean cityBusPolling;
     private final LocationManager locations;private final SensorManager sensors;
     private CircularTracker tracker;private ShuttleState shuttle;private boolean active,requesting,loadedMap,moving,requestedPermission,pendingFocus;
     private int generation,mapGeneration,detent=0,questMode;private boolean highReward;
@@ -52,6 +59,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
     private final Button locate;private final LinearLayout zoomControls;
     HomeMap(MainActivity a){
         for(CityBusFeed.Route route:CityBusFeed.ROUTES)cityBuses.put(route.number,new CityBusState(route));
+        cityBusMotion=new CityBusMotion(PlaceDirectory.object(a,"city_bus_paths.json"));
         this.a=a;directory=new PlaceDirectory(a,a.campus.catalog);treasures=new TreasureStore(a);view=new FrameLayout(a);view.setBackgroundColor(UiActivity.BG);mapBox=new FrameLayout(a);view.addView(mapBox,new FrameLayout.LayoutParams(-1,-1));
         locations=(LocationManager)a.getSystemService(Context.LOCATION_SERVICE);sensors=(SensorManager)a.getSystemService(Context.SENSOR_SERVICE);
         try{tracker=new CircularTracker(new JSONObject(CampusData.read(a,"circular_route.json")));shuttle=new ShuttleState(tracker);}catch(Exception e){status="노선 정보를 불러오지 못했어요";}
@@ -67,10 +75,10 @@ final class HomeMap implements LocationListener,SensorEventListener {
         shuttleIndicator.setFocusable(true);shuttleIndicator.setOnClickListener(v->chooseFilter(4));
         masthead.addView(new View(a),new LinearLayout.LayoutParams(0,1,1));
         boolean compactHeader=a.getResources().getConfiguration().screenWidthDp<360;
-        treasureCount=a.text("0/9",14,UiActivity.TEAL,true);treasureCount.setGravity(Gravity.CENTER);treasureCount.setPadding(a.dp(8),0,a.dp(8),0);a.leadingIcon(treasureCount,R.drawable.ic_package,20,UiActivity.TEAL);treasureCount.setCompoundDrawablePadding(a.dp(4));treasureCount.setSingleLine(true);if(compactHeader)treasureCount.setAutoSizeTextTypeUniformWithConfiguration(12,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);treasureCount.setBackground(a.shape(UiActivity.WHITE,14));treasureCount.setFocusable(true);treasureCount.setOnClickListener(v->openDex());masthead.addView(treasureCount,new LinearLayout.LayoutParams(a.dp(compactHeader?64:76),a.dp(42)));
+        treasureCount=a.text("0/9",13,UiActivity.TEAL,true);treasureCount.setGravity(Gravity.CENTER);treasureCount.setPadding(a.dp(5),0,a.dp(5),0);a.leadingIcon(treasureCount,R.drawable.ic_package,compactHeader?16:18,UiActivity.TEAL);treasureCount.setCompoundDrawablePadding(a.dp(3));treasureCount.setSingleLine(true);if(compactHeader)treasureCount.setAutoSizeTextTypeUniformWithConfiguration(11,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);treasureCount.setBackground(a.shape(UiActivity.WHITE,12));treasureCount.setFocusable(true);treasureCount.setOnClickListener(v->openDex());masthead.addView(treasureCount,new LinearLayout.LayoutParams(a.dp(compactHeader?66:72),a.dp(42)));
         Button plan=a.button("길찾기",UiActivity.WHITE,UiActivity.TEAL,()->DirectionsPlannerActivity.open(a,null));plan.setTextSize(compactHeader?13:15);plan.setContentDescription("건물 간 길찾기");plan.setPadding(a.dp(6),0,a.dp(6),0);a.leadingIcon(plan,R.drawable.ic_route,18,UiActivity.TEAL);plan.setCompoundDrawablePadding(a.dp(4));plan.setSingleLine(true);if(compactHeader)plan.setAutoSizeTextTypeUniformWithConfiguration(11,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);LinearLayout.LayoutParams planParams=new LinearLayout.LayoutParams(a.dp(compactHeader?80:94),a.dp(44));planParams.leftMargin=a.dp(8);masthead.addView(plan,planParams);
         top.addView(masthead,new LinearLayout.LayoutParams(-1,a.dp(44)));a.gap(top,10);
-        search=a.searchField(top,"건물·카페·스터디룸 검색",UiActivity.WHITE);search.getLayoutParams().height=a.dp(48);search.setPadding(a.dp(16),0,a.dp(16),0);search.setBackground(a.shape(UiActivity.WHITE,14));search.setElevation(a.dp(4));a.leadingIcon(search,R.drawable.ic_search,20,UiActivity.INK);
+        search=a.searchField(top,"건물·카페·스터디룸 검색",UiActivity.WHITE);search.getLayoutParams().height=a.dp(48);search.setPadding(a.dp(16),0,a.dp(16),0);search.setBackground(a.shape(UiActivity.WHITE,12));search.setElevation(a.dp(2));a.leadingIcon(search,R.drawable.ic_search,18,UiActivity.SUB);
         results=a.column();results.setBackground(a.shape(UiActivity.WHITE,16));ScrollView resultScroll=a.scroll(results);top.addView(resultScroll,new LinearLayout.LayoutParams(-1,0));
         search.addTextChangedListener(QuestScreen.watch(()->{query=search.getText().toString();results.removeAllViews();
             List<JSONObject> matches=a.campus.catalog.searchBuildings(query);List<PlaceDirectory.Amenity> facilities=directory.search(query);
@@ -104,26 +112,43 @@ final class HomeMap implements LocationListener,SensorEventListener {
         });
         renderFilters();renderSheet();
     }
+    private int drawnFilter=-1;
     void renderFilters(){
+        if(drawnFilter==filter)return;
+        drawnFilter=filter;
         int scrollX=filters.getChildAt(0)==null?0:filters.getChildAt(0).getScrollX();
-        filters.removeAllViews();HorizontalScrollView scroll=new HorizontalScrollView(a);scroll.setHorizontalScrollBarEnabled(false);scroll.setClipToPadding(false);LinearLayout row=a.row();row.setPadding(0,a.dp(4),0,a.dp(4));scroll.addView(row);
-        String[] names={"전체","식당","편의시설","셔틀·버스"};int[] ids={0,3,5,4};int[] symbols={R.drawable.ic_grid_2x2,R.drawable.ic_utensils,R.drawable.ic_shopping_bag,R.drawable.ic_bus_front};
-        for(int i=0;i<names.length;i++){final int index=ids[i];boolean on=index==filter;Button b=a.button(names[i],on?UiActivity.TEAL:UiActivity.WHITE,on?UiActivity.WHITE:UiActivity.INK,()->{
-            chooseFilter(index);
-        });a.leadingIcon(b,symbols[i],18,on?UiActivity.WHITE:UiActivity.INK);b.setSelected(on);b.setPadding(a.dp(16),0,a.dp(16),0);b.setElevation(a.dp(2));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,a.dp(44));p.rightMargin=a.dp(8);row.addView(b,p);}
-        Button study=a.button("스터디룸",UiActivity.WHITE,UiActivity.INK,()->StudyRoomsActivity.open(a,null));a.leadingIcon(study,R.drawable.ic_clock,18,UiActivity.TEAL);study.setElevation(a.dp(2));LinearLayout.LayoutParams studyParams=new LinearLayout.LayoutParams(-2,a.dp(44));studyParams.rightMargin=a.dp(8);row.addView(study,2,studyParams);
-        boolean questSelected=filter==QUEST_FILTER;
-        Button quests=a.button("의뢰 지도",questSelected?UiActivity.TEAL:UiActivity.WHITE,questSelected?UiActivity.WHITE:UiActivity.INK,()->chooseFilter(QUEST_FILTER));
-        a.leadingIcon(quests,R.drawable.ic_zap,18,questSelected?UiActivity.WHITE:UiActivity.INK);
-        quests.setSelected(questSelected);quests.setElevation(a.dp(2));
-        LinearLayout.LayoutParams questParams=new LinearLayout.LayoutParams(-2,a.dp(44));questParams.rightMargin=a.dp(8);row.addView(quests,3,questParams);
+        filters.removeAllViews();
+        HorizontalScrollView scroll=new HorizontalScrollView(a);
+        scroll.setHorizontalScrollBarEnabled(false);scroll.setClipToPadding(false);
+        LinearLayout row=a.row();row.setPadding(0,a.dp(2),0,a.dp(2));scroll.addView(row);
+        String[] names={"전체","식당","편의시설","셔틀·버스","스터디룸","의뢰 지도"};
+        int[] ids={0,3,5,4,-1,QUEST_FILTER};
+        int[] symbols={0,R.drawable.ic_utensils,R.drawable.ic_shopping_bag,R.drawable.ic_bus_front,R.drawable.ic_clock,R.drawable.ic_zap};
+        Button selectedButton=null;
+        for(int i=0;i<names.length;i++){
+            int index=ids[i];boolean on=index==filter;
+            int color=on?UiActivity.TEAL:UiActivity.INK;
+            Button button=a.button(names[i],on?0xFFE4F3F1:UiActivity.WHITE,color,()->{
+                if(index<0)StudyRoomsActivity.open(a,null);else chooseFilter(index);
+            });
+            if(symbols[i]!=0)a.leadingIcon(button,symbols[i],15,on?UiActivity.TEAL:UiActivity.SUB);
+            button.setTextSize(13);button.setSingleLine(true);button.setSelected(on);
+            button.setPadding(a.dp(10),0,a.dp(10),0);button.setCompoundDrawablePadding(a.dp(5));button.setElevation(a.dp(1));
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-2,a.dp(48));params.rightMargin=a.dp(6);row.addView(button,params);
+            if(on)selectedButton=button;
+        }
         filters.addView(scroll);
-        if(questSelected)scroll.post(()->scroll.scrollTo(Math.max(scrollX,quests.getRight()-scroll.getWidth()+a.dp(8)),0));
-        else if(scrollX>0)scroll.post(()->scroll.scrollTo(scrollX,0));
+        Button selected=selectedButton;
+        scroll.post(()->{
+            int x=filter==0?0:scrollX;
+            if(selected!=null){x=Math.min(x,selected.getLeft());x=Math.max(x,selected.getRight()-scroll.getWidth()+a.dp(6));}
+            scroll.scrollTo(x,0);
+        });
     }
     void chooseFilter(int index){
         filter=index==5&&filter==5?0:index;index=filter;amenityKind=null;lostOnly=false;selected=null;selectedId="";selectedKind=index==5?"amenities":index==4?"buses":index==QUEST_FILTER?"quests":"";detent=index==5||index==4?1:0;
-        shuttleText=null;renderSheet();refreshMarkers();restartShuttle();shuttleSummary();if(index==4)showShuttleRoute();
+        shuttleText=null;renderSheet();refreshMarkers();restartShuttle();shuttleSummary();
+        if(index==4&&map!=null&&map.getZoomLevel()<BUS_ZOOM)map.moveCamera(CameraUpdateFactory.zoomTo(BUS_ZOOM));
         if(index==QUEST_FILTER&&a.quests!=null)a.quests.refresh(false);
     }
     void showShuttleRoute(){
@@ -136,7 +161,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
     void ensureMap(){
         if(loadedMap)return;loadedMap=true;if(BuildConfig.KAKAO_NATIVE_KEY.isEmpty()){fallback();return;}final int attempt=++mapGeneration;
         mapView.start(new MapLifeCycleCallback(){
-            public void onMapDestroy(){if(attempt!=mapGeneration)return;map=null;layer=null;vehicleLayer=null;cityBusLayer=null;cityBusLabels.clear();cityBusPoints.clear();treasureLayer=null;foxes.clear();markers.clear();vehicles.clear();vehiclePoints.clear();}
+            public void onMapDestroy(){if(attempt!=mapGeneration)return;map=null;layer=null;vehicleLayer=null;clearTransitLabels();treasureLayer=null;foxes.clear();markers.clear();vehicles.clear();vehiclePoints.clear();}
             public void onMapError(Exception e){android.util.Log.w("CampusMap","Map initialization failed",e);a.runOnUiThread(()->{if(attempt==mapGeneration&&!a.isDestroyed())fallback();});}
         },new KakaoMapReadyCallback(){
             public void onMapReady(KakaoMap ready){if(attempt!=mapGeneration||a.isDestroyed())return;map=ready;
@@ -146,6 +171,8 @@ final class HomeMap implements LocationListener,SensorEventListener {
                 treasureLayer=map.getLabelManager().addLayer(LabelLayerOptions.from("treasures").setCompetitionType(CompetitionType.None).setZOrder(12000));
                 vehicleLayer=map.getLabelManager().addLayer(LabelLayerOptions.from("shuttle-vehicles").setCompetitionType(CompetitionType.None).setZOrder(13000));
                 cityBusLayer=map.getLabelManager().addLayer(LabelLayerOptions.from("city-bus-vehicles").setCompetitionType(CompetitionType.None).setZOrder(13100));
+                cityBusNumberLayer=map.getLabelManager().addLayer(LabelLayerOptions.from("city-bus-numbers").setCompetitionType(CompetitionType.None).setZOrder(13101));
+                cityBusNumberLayer.setVisible(false);
                 map.setOnLabelClickListener((m,l,label)->{Object tag=label.getTag();if(tag instanceof String)a.runOnUiThread(()->{lastMapItemTapAt=SystemClock.elapsedRealtime();select((String)tag);});return true;});
                 map.setPoiClickable(true);
                 map.setOnPoiClickListener((m,position,name,id)->a.runOnUiThread(()->{
@@ -170,7 +197,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
                 }));
                 map.setOnCameraMoveStartListener((m,g)->moving=true);
                 map.setOnCameraMoveEndListener((m,p,g)->a.runOnUiThread(()->{moving=false;refreshMarkers();}));
-                a.runOnUiThread(()->{if(attempt!=mapGeneration||a.isDestroyed())return;mapView.setContentDescription("서울대 캠퍼스 지도");clearFallback();zoomControls.setVisibility(View.VISIBLE);locate.setVisibility(View.VISIBLE);refreshMarkers();updateUser();positionControls();if(filter==4)view.post(HomeMap.this::showShuttleRoute);if("quest".equals(selectedKind)&&selected!=null)focus(selected.optDouble("latitude"),selected.optDouble("longitude"));});
+                a.runOnUiThread(()->{if(attempt!=mapGeneration||a.isDestroyed())return;mapView.setContentDescription("서울대 캠퍼스 지도");clearFallback();zoomControls.setVisibility(View.VISIBLE);locate.setVisibility(View.VISIBLE);refreshMarkers();updateUser();positionControls();if("quest".equals(selectedKind)&&selected!=null)focus(selected.optDouble("latitude"),selected.optDouble("longitude"));});
             }
             public LatLng getPosition(){return LatLng.from(37.4600,126.9520);}
             public int getZoomLevel(){return 15;}
@@ -179,7 +206,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
     }
     void clearFallback(){if(fallbackView!=null){mapBox.removeView(fallbackView);fallbackView=null;}}
     void retryMap(){
-        cityBusLayer=null;cityBusLabels.clear();cityBusPoints.clear();
+        clearTransitLabels();
         ++mapGeneration;loadedMap=false;map=null;layer=null;vehicleLayer=null;user=null;moving=false;mapTopInset=-1;mapBottomInset=-1;
         markers.clear();vehicles.clear();vehiclePoints.clear();markerSizes.clear();connectors.clear();lines.invalidate();
         MapView previous=mapView;previous.finish();mapBox.removeView(previous);
@@ -188,6 +215,9 @@ final class HomeMap implements LocationListener,SensorEventListener {
         LinearLayout loading=a.page();a.note(loading,"지도를 다시 연결하고 있어요…");fallbackView=loading;
         FrameLayout.LayoutParams fp=new FrameLayout.LayoutParams(-1,-1);fp.topMargin=a.dp(170);fp.bottomMargin=a.dp(100);mapBox.addView(fallbackView,fp);
         ensureMap();if(active)mapView.resume();
+    }
+    private void clearTransitLabels(){
+        cityBusLayer=null;cityBusNumberLayer=null;cityBusLabels.clear();cityBusNumbers.clear();cityBusPoints.clear();cityBusHeadings.clear();
     }
     void fallback(){
         clearFallback();zoomControls.setVisibility(View.GONE);locate.setVisibility(View.GONE);
@@ -200,16 +230,29 @@ final class HomeMap implements LocationListener,SensorEventListener {
     void drawIcon(Canvas c,int resource,int color,float x,float y,float size){
         android.graphics.drawable.Drawable d=a.getDrawable(resource).mutate();d.setTint(color);d.setBounds((int)x,(int)y,(int)(x+size),(int)(y+size));d.draw(c);
     }
-    Bitmap vehicleIcon(){
-        String key="vehicle";if(icons.containsKey(key))return icons.get(key);int n=a.dp(40);Bitmap b=Bitmap.createBitmap(n,n,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);Paint p=new Paint(3);p.setColor(UiActivity.WHITE);c.drawCircle(n/2f,n/2f,a.dp(19),p);p.setColor(UiActivity.BLUE);c.drawCircle(n/2f,n/2f,a.dp(16),p);drawIcon(c,R.drawable.ic_bus_front,UiActivity.WHITE,a.dp(9),a.dp(9),a.dp(22));icons.put(key,b);return b;
+    Bitmap vehicleIcon(boolean city){
+        String key=city?"green-vehicle":"campus-vehicle";
+        if(icons.containsKey(key))return icons.get(key);
+        int width=a.dp(18),height=a.dp(27);
+        Bitmap bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(bitmap);Paint paint=new Paint(3);
+        try(java.io.InputStream stream=a.getAssets().open("media/CampusShuttle.png")){
+            Bitmap original=BitmapFactory.decodeStream(stream);
+            if(original==null)throw new java.io.IOException("Vehicle artwork unavailable");
+            if(city)paint.setColorFilter(new LightingColorFilter(CityBusFeed.GREEN,0));
+            canvas.drawBitmap(original,null,new Rect(0,0,width,height),paint);
+            original.recycle();
+        }catch(java.io.IOException ignored){drawIcon(canvas,R.drawable.ic_bus_front,city?CityBusFeed.GREEN:UiActivity.BLUE,0,a.dp(4),width);}
+        icons.put(key,bitmap);return bitmap;
     }
-    Bitmap cityBusIcon(String number){
+    Bitmap cityBusNumber(String number){
         String key="citybus:"+number;if(icons.containsKey(key))return icons.get(key);
-        int width=a.dp(76),height=a.dp(40);Bitmap bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bitmap);Paint p=new Paint(3);
-        p.setColor(UiActivity.WHITE);c.drawRoundRect(0,0,width,height,a.dp(20),a.dp(20),p);
-        p.setColor(CityBusFeed.GREEN);c.drawRoundRect(a.dp(2),a.dp(2),width-a.dp(2),height-a.dp(2),a.dp(18),a.dp(18),p);
-        drawIcon(c,R.drawable.ic_bus_front,UiActivity.WHITE,a.dp(9),a.dp(10),a.dp(20));
-        p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(a.dp(14));p.setColor(UiActivity.WHITE);p.setTextAlign(Paint.Align.CENTER);c.drawText(number,a.dp(49),a.dp(25),p);
+        Paint p=new Paint(3);p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(a.dp(11));
+        int width=(int)Math.ceil(p.measureText(number))+a.dp(12),height=a.dp(32),top=a.dp(15);
+        Bitmap bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(bitmap);
+        p.setColor(UiActivity.WHITE);c.drawRoundRect(0,top,width,height,a.dp(9),a.dp(9),p);
+        p.setColor(CityBusFeed.GREEN);float border=a.dp(1);c.drawRoundRect(border,top+border,width-border,height-border,a.dp(8),a.dp(8),p);
+        p.setColor(UiActivity.WHITE);p.setTextAlign(Paint.Align.CENTER);c.drawText(number,width/2f,(top+height)/2f-(p.ascent()+p.descent())/2,p);
         icons.put(key,bitmap);return bitmap;
     }
     Bitmap buildingIcon(){
@@ -375,8 +418,9 @@ final class HomeMap implements LocationListener,SensorEventListener {
     void questPreview(JSONObject q){selected=q;selectedKind="quest";selectedId="quest:"+q.optString("id")+"-";detent=1;renderSheet();refreshMarkers();}
     void showFood(AppData.Place place){food=place;selected=null;selectedKind="food";selectedId="food:"+place.id;filter=0;lostOnly=false;detent=1;focus(place.lat,place.lng);renderSheet();refreshMarkers();}
     void renderSheet(){
-        shuttleText=null;cityBusText=null;sheet.removeAllViews();sheet.setPadding(a.dp(18),0,a.dp(18),a.dp(8));
+        shuttleText=null;cityBusText=null;cityRouteStatus.clear();sheet.removeAllViews();sheet.setPadding(a.dp(18),0,a.dp(18),a.dp(8));
         FrameLayout.LayoutParams sp=(FrameLayout.LayoutParams)sheet.getLayoutParams();sp.setMargins(0,0,0,0);
+        if(selectedKind.equals("citybus")){renderCityBusCard(sp);return;}
         boolean preview=selectedKind.equals("quest")&&selected!=null;
         if(preview){
             sheet.setPadding(a.dp(16),a.dp(12),a.dp(16),a.dp(12));sp.setMargins(a.dp(12),0,a.dp(12),a.dp(12));sp.height=-2;sheet.setLayoutParams(sp);sheet.setVisibility(View.VISIBLE);
@@ -408,10 +452,11 @@ final class HomeMap implements LocationListener,SensorEventListener {
         if(detent>0){a.gap(sheet,12);LinearLayout c=a.column();sheet.addView(a.scroll(c),new LinearLayout.LayoutParams(-1,0,1));
             if(selectedKind.equals("amenities"))amenitySheet(c);
             else if(selectedKind.equals("food")&&food!=null)foodSheet(c);
-            else if(selectedKind.equals("citybus"))cityBusSheet(c);
             else if(selectedKind.equals("buses")){
-                cityBusSheet(c);a.gap(c,16);TextView legend=a.text("파란색 · 교내순환 셔틀",14,UiActivity.BLUE,true);a.leadingIcon(legend,R.drawable.ic_bus_front,18,UiActivity.BLUE);c.addView(legend);a.gap(c,8);
-                shuttleText=a.text(status,14,UiActivity.SUB,false);shuttleText.setLineSpacing(a.dp(5),1);c.addView(shuttleText);shuttleSummary();
+                TextView legend=a.text("교내순환 셔틀",14,UiActivity.INK,true);a.leadingIcon(legend,R.drawable.ic_bus_front,16,UiActivity.BLUE);c.addView(legend);a.gap(c,4);
+                shuttleText=a.text(status,13,UiActivity.SUB,false);shuttleText.setLineSpacing(a.dp(3),1);c.addView(shuttleText);
+                a.gap(c,10);a.divider(c,UiActivity.LINE);a.gap(c,10);cityBusSheet(c);
+                a.groupRow(c,"셔틀 정류장 전체 보기",R.drawable.ic_map_pin,this::showShuttleRoute);shuttleSummary();
             }
             else if(selectedKind.equals("stop")){a.action(c,"셔틀 정류장 전체 보기",this::showShuttleRoute);if(selected!=null&&selected.optJSONArray("geo")!=null){JSONArray geo=selected.optJSONArray("geo");a.action(c,"정류장 길찾기",()->directions(selected.optString("name"),geo.optDouble(0),geo.optDouble(1)));}shuttleText=a.text(status,14,UiActivity.SUB,false);shuttleText.setLineSpacing(a.dp(5),1);c.addView(shuttleText);shuttleSummary();}
             else if(selectedKind.equals("lost")&&selected!=null){
@@ -461,7 +506,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
             map.getLogo().setPosition(MapGravity.LEFT|MapGravity.BOTTOM,a.dp(10),inset?a.dp(16):lp.bottomMargin);layoutMarkers();
         }
     }
-    boolean closeSheet(){boolean was=detent>0||!selectedKind.isEmpty()||lostOnly,preserve=selectedKind.equals("building");selected=null;food=null;selectedKind="";selectedId="";if(!preserve){lostOnly=false;filter=0;}detent=0;if(filter==5){filter=0;amenityKind=null;}renderSheet();refreshMarkers();restartShuttle();return was;}
+    boolean closeSheet(){if(selectedKind.equals("citybus")){closeCityBusCard();return true;}boolean was=detent>0||!selectedKind.isEmpty()||lostOnly,preserve=selectedKind.equals("building");selected=null;food=null;selectedKind="";selectedId="";if(!preserve){lostOnly=false;filter=0;}detent=0;if(filter==5){filter=0;amenityKind=null;}renderSheet();refreshMarkers();restartShuttle();return was;}
     void zoom(int delta){if(map!=null)map.moveCamera(CameraUpdateFactory.zoomTo(Math.max(10,Math.min(21,map.getZoomLevel()+delta))));}
     void focus(double lat,double lng){if(map!=null)map.moveCamera(CameraUpdateFactory.newCenterPosition(LatLng.from(lat,lng),18));}
     void directions(String title,double lat,double lng){DirectionsActivity.open(a,DirectionsURL.destination(title,lat,lng),title);}
@@ -474,7 +519,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
     List<JSONObject> allBuildings(){return a.campus.catalog.all();}
     void start(){if(active)return;active=true;paddingRetries=0;ensureMap();mapView.resume();treasureCount.setText(treasures.count()+"/9");treasureCount.setContentDescription("보물 도감, 9개 중 "+treasures.count()+"개 발견");refreshMarkers();startLocation();restartShuttle();clock.post(frame);view.post(this::positionControls);view.post(this::focusSelectedBuilding);}
     void stop(){
-        cancelCityBuses();if(cityBusLayer!=null)cityBusLayer.setVisible(false);
+        cancelCityBuses();setLayerVisible(cityBusLayer,false);setLayerVisible(cityBusNumberLayer,false);
         active=false;generation++;cancelShuttleRequest();pendingFocus=false;clock.removeCallbacksAndMessages(null);locations.removeUpdates(this);sensors.unregisterListener(this);location=null;heading=null;
         if(user!=null){user.remove();user=null;}if(vehicleLayer!=null)vehicleLayer.setVisible(false);if(loadedMap)mapView.pause();
     }
@@ -485,7 +530,7 @@ final class HomeMap implements LocationListener,SensorEventListener {
         for(CityBusFeed.Request request:cityBusRequests.values())request.cancel();cityBusRequests.clear();
     }
     void restartCityBuses(){
-        if(!trackCityBuses()){cancelCityBuses();if(cityBusLayer!=null)cityBusLayer.setVisible(false);return;}
+        if(!trackCityBuses()){cancelCityBuses();setLayerVisible(cityBusLayer,false);setLayerVisible(cityBusNumberLayer,false);return;}
         // Preserve in-flight requests and the existing 20-second cadence across All/Bus changes.
         if(!cityBusPolling){cityBusPolling=true;clock.post(cityBusPoll);}
     }
@@ -506,49 +551,108 @@ final class HomeMap implements LocationListener,SensorEventListener {
         clock.postDelayed(this,CityBusFeed.POLL_MILLIS);
     }};
     void renderCityBuses(){
-        if(map==null||cityBusLayer==null||!trackCityBuses())return;
-        double now=SystemClock.elapsedRealtime()/1000.0;Set<String> seen=new HashSet<>();
+        if(map==null||cityBusLayer==null||cityBusNumberLayer==null||!trackCityBuses())return;
+        boolean visible=map.getZoomLevel()>=BUS_ZOOM;
+        boolean numbers=map.getZoomLevel()>=BUS_NUMBER_ZOOM;
+        if(!numbers)setLayerVisible(cityBusNumberLayer,false);
+        if(!visible)setLayerVisible(cityBusLayer,false);
+        double now=SystemClock.elapsedRealtime()/1000.0;
+        Set<String> seen=new HashSet<>();
         for(CityBusState state:cityBuses.values())for(CityBusFeed.Vehicle vehicle:state.positions(now)){
-            String key=vehicle.key();seen.add(key);Label label=cityBusLabels.get(key);
-            if(label==null){label=cityBusLayer.addLabel(LabelOptions.from("citybus:"+key,LatLng.from(vehicle.lat,vehicle.lng)).setStyles(LabelStyle.from(cityBusIcon(vehicle.route.number)).setApplyDpScale(false).setAnchorPoint(.5f,.5f)).setRank(11000).setTag("citybus:"+key).setClickable(true));cityBusLabels.put(key,label);}
-            CircularTracker.Point point=new CircularTracker.Point(vehicle.lat,vehicle.lng),previous=cityBusPoints.get(key);
-            if(previous==null||previous.distance(point)>.01){label.moveTo(LatLng.from(vehicle.lat,vehicle.lng),0);cityBusPoints.put(key,point);}
-        }
-        for(String key:new ArrayList<>(cityBusLabels.keySet()))if(!seen.contains(key)){cityBusLabels.remove(key).remove();cityBusPoints.remove(key);}
-        if(!cityBusLayer.isVisible())cityBusLayer.setVisible(true);
-    }
-    void cityBusSheet(LinearLayout content){
-        TextView legend=a.text("초록색 · 5511 / 5516 / 5513",14,CityBusFeed.GREEN,true);a.leadingIcon(legend,R.drawable.ic_bus_front,18,CityBusFeed.GREEN);content.addView(legend);a.gap(content,10);
-        cityBusText=a.text("",14,UiActivity.INK,false);cityBusText.setLineSpacing(a.dp(6),1);content.addView(cityBusText);cityBusSummary();
-        a.gap(content,12);a.note(content,"서울시 제공 차량 위치 · 약 20초마다 조회\n90초 이상 지난 위치는 지도에서 숨겨요.");
-    }
-    void cityBusSummary(){
-        if(cityBusText==null)return;double now=SystemClock.elapsedRealtime()/1000.0;StringBuilder text=new StringBuilder();
-        if(selectedKind.equals("citybus")){
-            CityBusFeed.Vehicle vehicle=null;CityBusState routeState=null;
-            for(CityBusState state:cityBuses.values())for(CityBusFeed.Vehicle candidate:state.positions(now))if(selectedId.equals("citybus:"+candidate.key())){vehicle=candidate;routeState=state;}
-            if(vehicle==null)text.append("이 차량의 최신 위치가 없어요. 다음 갱신을 기다려주세요.\n\n");
-            else{
-                text.append(vehicle.route.number).append("번");if(!vehicle.plate.isEmpty())text.append(" · ").append(vehicle.plate);
-                if(!vehicle.direction.isEmpty())text.append("\n").append(vehicle.direction).append(" 방면");
-                text.append(routeState.lastKnown(vehicle,now)?"\n갱신 지연 · 마지막 확인 위치":"\n위치 확인").append(" · ").append((int)vehicle.age(now)).append("초 전\n\n");
+            String key=vehicle.key();seen.add(key);
+            CircularTracker.Point point=cityBusMotion.position(vehicle,now);
+            if(!visible)continue;
+            Label label=cityBusLabels.get(key),number=cityBusNumbers.get(key);
+            CircularTracker.Point previous=cityBusPoints.get(key);
+            if(label==null){
+                label=addBusLabel(cityBusLayer,"citybus:"+key,"citybus:"+key,point,vehicleIcon(true),.5f,true);
+                cityBusLabels.put(key,label);cityBusPoints.put(key,point);cityBusHeadings.put(key,point);
+            }else if(previous.distance(point)>.05){
+                LatLng location=LatLng.from(point.lat,point.lng);
+                label.moveTo(location);
+                if(number!=null)number.moveTo(location);
+                cityBusPoints.put(key,point);
+                CircularTracker.Point heading=cityBusHeadings.get(key);
+                if(heading.distance(point)>5){label.rotateTo((float)heading.bearing(point));cityBusHeadings.put(key,point);}
+            }
+            if(numbers&&number==null){
+                number=addBusLabel(cityBusNumberLayer,"citybus-number:"+key,"citybus:"+key,point,cityBusNumber(vehicle.route.number),0,false);
+                cityBusNumbers.put(key,number);
             }
         }
-        for(CityBusState state:cityBuses.values()){
-            if(text.length()>0&&text.charAt(text.length()-1)!='\n')text.append("\n\n");
-            text.append(state.route.number).append("번 · ").append(state.status(now));
-            if(state.checkedAtMillis>0)text.append("\n조회 ").append(Instant.ofEpochMilli(state.checkedAtMillis).atZone(AppData.SEOUL).toLocalTime().withNano(0));
+        for(String key:new ArrayList<>(cityBusLabels.keySet()))if(!seen.contains(key)){
+            cityBusLabels.remove(key).remove();cityBusPoints.remove(key);cityBusHeadings.remove(key);
+            Label number=cityBusNumbers.remove(key);if(number!=null)number.remove();
         }
-        cityBusText.setText(text.toString());
+        cityBusMotion.retain(seen);
+        setLayerVisible(cityBusLayer,visible);setLayerVisible(cityBusNumberLayer,numbers);
     }
+    private Label addBusLabel(LabelLayer layer,String id,String tag,CircularTracker.Point point,Bitmap bitmap,float anchorY,boolean rotate){
+        LabelOptions options=LabelOptions.from(id,LatLng.from(point.lat,point.lng))
+                .setStyles(LabelStyle.from(bitmap).setApplyDpScale(false).setAnchorPoint(.5f,anchorY)).setTag(tag).setClickable(true);
+        if(rotate)options.setTransform(TransformMethod.AbsoluteRotation);
+        return layer.addLabel(options);
+    }
+    private static void setLayerVisible(LabelLayer layer,boolean visible){
+        if(layer!=null&&layer.isVisible()!=visible)layer.setVisible(visible);
+    }
+    private TextView routeBadge(String number){
+        TextView badge=a.text(number,13,UiActivity.WHITE,true);badge.setGravity(Gravity.CENTER);
+        badge.setPadding(a.dp(8),a.dp(3),a.dp(8),a.dp(3));badge.setBackground(a.shape(CityBusFeed.GREEN,14));
+        return badge;
+    }
+    private void renderCityBusCard(FrameLayout.LayoutParams params){
+        params.setMargins(a.dp(12),0,a.dp(12),a.dp(12));params.height=-2;
+        sheet.setLayoutParams(params);sheet.setVisibility(View.VISIBLE);sheet.setPadding(a.dp(16),a.dp(8),a.dp(16),a.dp(12));
+        LinearLayout header=a.row();header.addView(routeBadge(selectedId.split(":")[1]));
+        TextView title=a.text("서울 시내버스",17,UiActivity.INK,true);title.setPadding(a.dp(10),0,0,0);
+        header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        header.addView(a.iconButton(R.drawable.ic_x,"버스 정보 닫기",UiActivity.SUB,this::closeCityBusCard),new LinearLayout.LayoutParams(a.dp(44),a.dp(48)));
+        sheet.addView(header);
+        cityBusText=a.text("",14,UiActivity.INK,false);cityBusText.setLineSpacing(a.dp(4),1);sheet.addView(cityBusText);
+        a.note(sheet,"서울시 제공 위치 · 90초가 지나면 숨겨요");
+        cityBusSummary();view.post(this::positionControls);
+    }
+    private void closeCityBusCard(){
+        selectedId="";selected=null;selectedKind=filter==4?"buses":"";detent=filter==4?1:0;renderSheet();
+    }
+    void cityBusSheet(LinearLayout content){
+        content.addView(a.text("서울 시내버스",14,UiActivity.INK,true));a.gap(content,6);
+        for(CityBusState state:cityBuses.values()){
+            LinearLayout row=a.row();row.setMinimumHeight(a.dp(34));row.addView(routeBadge(state.route.number));
+            TextView text=a.text("",13,UiActivity.SUB,false);text.setPadding(a.dp(10),a.dp(3),0,a.dp(3));
+            row.addView(text,new LinearLayout.LayoutParams(0,-2,1));content.addView(row);cityRouteStatus.put(state.route.number,text);
+        }
+        cityBusSummary();
+    }
+    void cityBusSummary(){
+        if(cityBusText==null&&cityRouteStatus.isEmpty())return;
+        double now=SystemClock.elapsedRealtime()/1000.0;
+        for(CityBusState state:cityBuses.values()){
+            TextView statusView=cityRouteStatus.get(state.route.number);
+            if(statusView!=null)setTextIfChanged(statusView,state.status(now));
+        }
+        if(cityBusText==null)return;
+        for(CityBusState state:cityBuses.values())for(CityBusFeed.Vehicle vehicle:state.positions(now)){
+            if(!selectedId.equals("citybus:"+vehicle.key()))continue;
+            StringBuilder info=new StringBuilder();
+            if(!vehicle.plate.isEmpty())info.append(vehicle.plate).append('\n');
+            if(!vehicle.direction.isEmpty())info.append(vehicle.direction).append(" 방면\n");
+            if(state.lastKnown(vehicle,now))info.append("마지막 확인 위치 · ");
+            int age=(int)vehicle.age(now);info.append(age-age%5).append("초 전 위치");
+            setTextIfChanged(cityBusText,info.toString());return;
+        }
+        setTextIfChanged(cityBusText,"이 차량의 최신 위치가 없어요.");
+    }
+    private static void setTextIfChanged(TextView view,String text){if(!text.contentEquals(view.getText()))view.setText(text);}
     boolean trackShuttle(){return active&&!lostOnly&&(filter==0||filter==4)&&tracker!=null;}
-    void cancelShuttleRequest(){if(shuttleRequest!=null)shuttleRequest.cancel();shuttleRequest=null;requesting=false;}
+    void cancelShuttleRequest(){if(shuttleRequest!=null)shuttleRequest.cancel();shuttleRequest=null;requesting=false;shuttlePolling=false;}
     void restartShuttle(){
         restartCityBuses();
-        clock.removeCallbacks(poll);
         // Filtering and short pauses preserve the session; age is measured from the source,
         // so returning to the map can never make an old coordinate fresh again.
-        if(trackShuttle()){clock.post(poll);return;}
+        if(trackShuttle()){if(!shuttlePolling){shuttlePolling=true;clock.post(poll);}return;}
+        clock.removeCallbacks(poll);
         generation++;cancelShuttleRequest();if(vehicleLayer!=null)vehicleLayer.setVisible(false);shuttleIndicator.setVisibility(View.GONE);
     }
     private final Runnable poll=()->{if(trackShuttle())fetchShuttle();};
@@ -575,24 +679,29 @@ final class HomeMap implements LocationListener,SensorEventListener {
         if(shuttle!=null)status=shuttle.status(positions);
         shuttleIndicator.setVisibility(!lostOnly&&(filter==0||filter==4)?View.VISIBLE:View.GONE);
         String badge=shuttle==null?"셔틀 연결 오류":shuttle.badge(positions);
-        shuttleIndicator.setText(badge);shuttleIndicator.setContentDescription(badge+" · "+status+" · 자세히 보기");
-        if(shuttleText==null)return;StringBuilder s=new StringBuilder(status+"\n운행사 노선도 기반 추정 위치 · 실제 GPS와 도착시간이 아닙니다.");
-        if(shuttle!=null&&shuttle.checkedAtMillis>0)s.append("\n서버 조회: ").append(Instant.ofEpochMilli(shuttle.checkedAtMillis).atZone(AppData.SEOUL).toLocalTime().withNano(0));
-        for(CircularTracker.Position p:positions)s.append("\n차량 ").append(p.id).append(" · 다음 ").append(p.nextStop).append(shuttle.lastKnown(p)?" · 마지막 확인 위치":" · 위치 확인").append(" ").append((int)p.observationAge).append("초 전");
-        shuttleText.setText(s.toString());
+        setTextIfChanged(shuttleIndicator,badge);shuttleIndicator.setContentDescription(badge+" · "+status+" · 자세히 보기");
+        if(shuttleText==null)return;
+        StringBuilder info=new StringBuilder(status);
+        if(!positions.isEmpty())info.append("\n운행사 노선도 기반 추정 위치");
+        if(selectedKind.equals("stop"))for(CircularTracker.Position p:positions){
+            info.append("\n다음 ").append(p.nextStop);
+            if(shuttle.lastKnown(p))info.append(" · 마지막 확인 위치");
+        }
+        setTextIfChanged(shuttleText,info.toString());
     }
     final Runnable frame=new Runnable(){public void run(){if(!active)return;
         renderCityBuses();
         if(map!=null&&vehicleLayer!=null&&trackShuttle()){
+            boolean visible=map.getZoomLevel()>=BUS_ZOOM;
             Set<String> seen=new HashSet<>();for(CircularTracker.Position p:movingPositions()){
-                seen.add(p.id);Label label=vehicles.get(p.id);if(label==null){label=vehicleLayer.addLabel(LabelOptions.from("bus:"+p.id,LatLng.from(p.point.lat,p.point.lng)).setStyles(LabelStyle.from(vehicleIcon()).setApplyDpScale(false).setAnchorPoint(.5f,.5f)).setRank(10000).setTag("bus:"+p.id).setClickable(true));vehicles.put(p.id,label);}
+                seen.add(p.id);if(!visible)continue;
+                Label label=vehicles.get(p.id);if(label==null){label=addBusLabel(vehicleLayer,"bus:"+p.id,"bus:"+p.id,p.point,vehicleIcon(false),.5f,true);vehicles.put(p.id,label);}
                 CircularTracker.Point previous=vehiclePoints.get(p.id);
-                // Reuse each label, and leave stationary labels alone. No SDK animation is
-                // restarted by the render loop, and the upright bus icon stays legible.
-                if(previous==null||previous.distance(p.point)>.01){label.moveTo(LatLng.from(p.point.lat,p.point.lng),0);vehiclePoints.put(p.id,p.point);}
+                if(previous==null||previous.distance(p.point)>.05){label.moveTo(LatLng.from(p.point.lat,p.point.lng));vehiclePoints.put(p.id,p.point);}
+                if(Math.abs(Math.IEEEremainder(p.bearing-label.getRotation(),2*Math.PI))>.02)label.rotateTo((float)p.bearing);
             }for(String id:new ArrayList<>(vehicles.keySet()))if(!seen.contains(id)){vehicles.remove(id).remove();vehiclePoints.remove(id);}
             // Prune expired labels before exposing the layer on return from a pause/filter.
-            if(!vehicleLayer.isVisible())vehicleLayer.setVisible(true);
+            setLayerVisible(vehicleLayer,visible);
         }long now=SystemClock.elapsedRealtime();if(now-wanderedAt>=2600){wanderedAt=now;for(Map.Entry<String,Label> e:foxes.entrySet()){JSONObject t=treasures.find(e.getKey());if(t==null)continue;double radius=3+Math.random()*9,angle=Math.random()*2*Math.PI;e.getValue().moveTo(LatLng.from(t.optDouble("latitude")+radius*Math.cos(angle)/111000,t.optDouble("longitude")+radius*Math.sin(angle)/(111000*Math.cos(Math.toRadians(t.optDouble("latitude"))))),2400);}}if(now-lastSummaryAt>=1000){lastSummaryAt=now;shuttleSummary();}if(moving)layoutMarkers();clock.postDelayed(this,50);
     }};
     Bitmap locationIcon(){
@@ -619,7 +728,9 @@ final class HomeMap implements LocationListener,SensorEventListener {
     }
     public void onLocationChanged(Location fix){
         double age=Math.abs(System.currentTimeMillis()-fix.getTime())/1000.0;if(!active||age>30||!fix.hasAccuracy()||fix.getAccuracy()>5000||!Double.isFinite(fix.getLatitude())||!Double.isFinite(fix.getLongitude()))return;
-        location=fix;updateUser();refreshMarkers();if(pendingFocus){pendingFocus=false;focus(fix.getLatitude(),fix.getLongitude());}
+        // A location fix only changes the user arrow and nearby treasures.
+        // Rebuilding map labels here flashes stops and forces the SDK to relayout the map.
+        location=fix;updateUser();refreshTreasures();if(pendingFocus){pendingFocus=false;focus(fix.getLatitude(),fix.getLongitude());}
     }
     void updateUser(){
         if(map==null||layer==null||location==null)return;

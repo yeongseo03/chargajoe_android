@@ -23,7 +23,7 @@ import org.json.JSONObject;
 final class CityBusFeed {
     static final int GREEN=0xFF168448;
     static final double STALE_SECONDS=90;
-    static final long POLL_MILLIS=20_000;
+    static final long POLL_MILLIS=10_000;
     static final ZoneId SEOUL=ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter VEHICLE_TIME=DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withResolverStyle(ResolverStyle.STRICT);
     static final class Route {
