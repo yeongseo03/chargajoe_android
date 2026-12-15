@@ -31,7 +31,8 @@ public final class StudyRoomsActivity extends UiActivity {
         TextView name=text(source.name,20,INK,true);markHeading(name);card.addView(name);note(card,source.location);
         note(card,source.status);
         if(source.id.equals("kwanjeong")){
-            action(card,"로그인하고 방별 시간표 보기",()->StudyRoomWebActivity.open(this,source.url,source.name,true));
+            Button schedule=action(card,"방별 시간표 보기",()->StudyRoomWebActivity.open(this,source.url,source.name,true));
+            schedule.setContentDescription("로그인하고 방별 시간표 보기");
             note(card,"학교 로그인은 브라우저 탭에서 진행해요.");
         }else if(source.id.equals("dental")){
             action(card,"공개 예약 시간표 보기",()->StudyRoomWebActivity.open(this,source.url,source.name,false));

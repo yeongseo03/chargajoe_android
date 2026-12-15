@@ -78,9 +78,14 @@ public final class BuildingActivity extends UiActivity {
         scroll.post(()->scroll.scrollTo(0,y));
     }
     void hubTabs(){
-        LinearLayout row=row();String[] names={"시설정보","식당·카페·편의시설","이용 안내"};
-        int height=dp(64*Math.max(1,getResources().getConfiguration().fontScale/1.3f));
-        for(int i=0;i<names.length;i++){final int tab=i;boolean active=hubTab==i;LinearLayout cell=column();Button button=button(i==1?"식당·카페\n편의시설":names[i],active?MINT:0,active?GREEN:SUB,()->{if(hubTab==tab)return;hubTab=tab;floor=null;refreshHub();});button.setContentDescription(names[i]);button.setTextSize(14);button.setMaxLines(3);button.setGravity(Gravity.CENTER);button.setPadding(dp(4),dp(4),dp(4),dp(4));button.setTypeface(null,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);button.setSelected(active);cell.addView(button,new LinearLayout.LayoutParams(-1,height));View underline=new View(this);underline.setBackgroundColor(active?GREEN:0);cell.addView(underline,new LinearLayout.LayoutParams(-1,dp(3)));row.addView(cell,new LinearLayout.LayoutParams(0,-2,1));}
+        LinearLayout row=row();row.setBaselineAligned(false);String[] names={"시설정보","식당·카페·편의시설","이용 안내"};
+        for(int i=0;i<names.length;i++){
+            int next=i;boolean active=hubTab==i;
+            Button tab=button(i==1?"식당·카페\n편의시설":names[i],active?MINT:0,active?GREEN:SUB,()->{if(hubTab==next)return;hubTab=next;floor=null;refreshHub();});
+            tab.setContentDescription(names[i]);tab.setTextSize(14);tab.setMinimumHeight(dp(64));tab.setPadding(dp(4),dp(8),dp(4),dp(8));
+            tab.setTypeface(null,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);tab.setSelected(active);
+            row.addView(tab,new LinearLayout.LayoutParams(0,-1,largeText()&&i==1?1.25f:1));
+        }
         body.addView(row,new LinearLayout.LayoutParams(-1,-2));
     }
     void facilities(){studyRooms(body);selectable(body,"연구실·지도교수·시설 검색","",R.drawable.ic_search,()->show(()->floorDirectory(false),true));heading(body,"층별로 둘러보기");paragraph(body,"필요한 공간을 고르면 자세히 볼 수 있어요");List<String> kinds=new ArrayList<>();kinds.add("전체");for(String k:new String[]{"약국","편의점","카페","식당","은행·ATM"})if(!directory.inBuilding(building,k).isEmpty())kinds.add(k);chips(body,kinds.toArray(new String[0]),Math.max(0,kinds.indexOf(category)),n->{category=n==0?null:kinds.get(n);floor=null;hub();});
